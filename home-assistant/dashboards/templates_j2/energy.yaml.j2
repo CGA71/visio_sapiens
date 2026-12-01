@@ -855,7 +855,7 @@ views:
                       '<div style="width:16px;height:2px;background:' + color + ';"></div>' +
                       '<span style="color:#8FB6C9;font-size:calc(10px * var(--vssp-scale-label, 1));">' + txt + '</span></div>';
                   return '<div style="width:100%;">' +
-                    '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:2px;">' +
+                    '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:2px;padding:0 10px;box-sizing:border-box;">' +
                       node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}' + elec('{{ solar_current }}', '{{ solar_pf }}'), '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3',
                            pSolar > ON, 'vf-shine', pSolar > ON ? badge('mdi:white-balance-sunny', '#FFD700', 'vf-spin') : badge('mdi:weather-night', '#56707E', '')) +
                       arrow('#00FFC3', pSolar) +
