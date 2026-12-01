@@ -709,6 +709,20 @@ views:
       # ═══════════════════════════════════════════════════════════════
       # PANNEAU 4 — SCHÉMA DE FONCTIONNEMENT (flux d'énergie)
       # ═══════════════════════════════════════════════════════════════
+      # EN | Electrical readings of the grid and solar clamps (Beem
+      # EN | EnergySwitch, see packages/vssp_energy_beem.yaml). Optional in
+      # EN | the model: an instance that never declared them falls back to
+      # EN | the package's entity ids, and a missing entity draws a dash.
+      # FR | Mesures electriques des pinces reseau et solaire (EnergySwitch
+      # FR | Beem). Optionnelles dans le modele : une instance qui ne les
+      # FR | declare pas retombe sur les ids du package, et une entite
+      # FR | absente affiche un tiret.
+{% set grid_voltage = energy.grid.voltage | default('sensor.grid_voltage') %}
+{% set grid_frequency = energy.grid.frequency | default('sensor.grid_frequency') %}
+{% set grid_current = energy.grid.current | default('sensor.grid_current') %}
+{% set grid_pf = energy.grid.power_factor | default('sensor.grid_power_factor') %}
+{% set solar_current = energy.solar.current | default('sensor.solar_current') %}
+{% set solar_pf = energy.solar.power_factor | default('sensor.solar_power_factor') %}
       - type: vertical-stack
         view_layout:
           grid-area: flow
@@ -741,6 +755,12 @@ views:
               - {{ energy.grid.export_power }}
               - {{ energy.grid.import_power }}
               - {{ energy.solar.inverter_running }}
+              - {{ grid_voltage }}
+              - {{ grid_frequency }}
+              - {{ grid_current }}
+              - {{ grid_pf }}
+              - {{ solar_current }}
+              - {{ solar_pf }}
             custom_fields:
               diagram: |
                 [[[
@@ -783,19 +803,23 @@ views:
                       '<div style="text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
                         '<b style="font-size:calc(13px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
                     '</div>';
+                  // EN | Second line under a node: amps and power factor of its clamp.
+                  // FR | Seconde ligne sous un noeud : intensite et cos phi de sa pince.
+                  const elec = (a, pf) => '<br><span style="color:#8FB6C9;">' +
+                    val(a, 2) + ' A · cos φ ' + val(pf, 2) + '</span>';
                   const legend = (color, txt) =>
                     '<div style="display:flex;align-items:center;gap:6px;">' +
                       '<div style="width:16px;height:2px;background:' + color + ';"></div>' +
                       '<span style="color:#8FB6C9;font-size:calc(10px * var(--vssp-scale-label, 1));">' + txt + '</span></div>';
                   return '<div style="width:100%;">' +
                     '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:4px;">' +
-                      node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}', '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3') +
+                      node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}' + elec('{{ solar_current }}', '{{ solar_pf }}'), '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3') +
                       arrow('#00FFC3') +
                       node('mdi:power-plug-battery', '{{ t("energy.flow.inverter") | js }}', '{{ t("energy.flow.status") | js }}', '#56707E', invTxt, invCol) +
                       arrow('#00E5FF') +
                       node('mdi:home-lightning-bolt', '{{ t("energy.flow.home") | js }}', '{{ t("energy.flow.current_consumption") | js }}', '#56707E', val('{{ energy.totals.power }}', 2) + ' kW', '#00E5FF') +
                       exch +
-                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '\u00A0', '#56707E', '\u00A0', '#8FB6C9') +
+                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', val('{{ grid_voltage }}', 1) + ' V \u00B7 ' + val('{{ grid_frequency }}', 1) + ' Hz' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', '\u00A0', '#8FB6C9') +
                     '</div>' +
                     '<div style="display:flex;gap:20px;justify-content:center;margin-top:12px;padding-top:10px;' +
                       'border-top:1px solid rgba(0, 229, 255, 0.1);">' +

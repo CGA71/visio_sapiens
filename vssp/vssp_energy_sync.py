@@ -79,6 +79,11 @@ ENERGY_DAILY_SUFFIXES = ("_energie_jour", "_energy_today", "_energy_daily")
 EXCLUDE_PATTERNS = (
     r"^sensor\.home_", r"^sensor\.solar_", r"^sensor\.grid_",
     r"^sensor\.vssp_", r"_room_power$", r"_room_energy",
+    # EN | Beem EnergySwitch: the grid/solar meter, read through
+    # EN | vssp_energy_beem.yaml - not an appliance of the house.
+    # FR | EnergySwitch Beem : le compteur reseau/solaire, lu via
+    # FR | vssp_energy_beem.yaml - pas un appareil de la maison.
+    r"^sensor\.beem_",
     r"battery", r"_rssi", r"_signal",
 )
 

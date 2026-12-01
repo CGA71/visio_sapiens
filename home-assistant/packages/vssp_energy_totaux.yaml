@@ -42,6 +42,9 @@ template:
       # ── Puissance instantanee de la maison ────────────────────────
       # Remplace la liste d'entites codee en dur : tout capteur
       # *_puissance / *_power entre automatiquement dans le total.
+      # Sauf sensor.beem_* : l'EnergySwitch Beem mesure l'arrivee reseau
+      # et l'onduleur (voir vssp_energy_beem.yaml), pas un appareil - ses
+      # watts negatifs et ses VA faussaient ce total.
       - name: "Home Power Consumption"
         unique_id: home_power_consumption
         unit_of_measurement: "kW"
@@ -59,6 +62,7 @@ template:
             {% if (eid.endswith('_puissance') or eid.endswith('_power'))
                   and eid not in exclude
                   and not eid.endswith('_room_power')
+                  and not eid.startswith('sensor.beem_')
                   and 'battery' not in eid %}
               {% set w = s.state | float(0) %}
               {# Les capteurs deja en kW ne sont pas reconvertis #}
@@ -123,6 +127,7 @@ template:
                   and not s.entity_id.startswith('sensor.solar_')
                   and not s.entity_id.startswith('sensor.grid_')
                   and not s.entity_id.endswith('_room_power')
+                  and not s.entity_id.startswith('sensor.beem_')
                   and 'battery' not in s.entity_id %}
               {% set ns.n = ns.n + 1 %}
             {% endif %}

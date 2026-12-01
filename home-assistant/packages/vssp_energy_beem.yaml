@@ -1,0 +1,331 @@
+########################################################################
+#  Visio Sapiens — ENERGY : Beem EnergySwitch -> solar / grid sensors
+#
+#  Location: home-assistant/packages/vssp_energy_beem.yaml
+#
+# EN | The ENERGY dashboard has always pointed at sensor.solar_power_production,
+# EN | sensor.grid_import_power, sensor.grid_export_power and their period
+# EN | counters (see `energy:` in the house model) - and nothing on this
+# EN | install ever created them, so the solar gauge, the flow diagram and
+# EN | the grid panel drew dashes. The Beem Energy integration (HACS /
+# EN | Marketplace, CharlesP44/Beem_Energy) is the first real source: its
+# EN | EnergySwitch has two clamps, exposed as `..._ch_0_*` and `..._ch_1_*`.
+# EN | This file turns them into exactly the entities the dashboard reads,
+# EN | so the dashboard layout does not change.
+# FR | Le dashboard ENERGY pointe depuis toujours vers
+# FR | sensor.solar_power_production, sensor.grid_import_power,
+# FR | sensor.grid_export_power et leurs compteurs de periode (voir `energy:`
+# FR | dans le modele) - et rien sur cette installation ne les creait : la
+# FR | jauge solaire, le schema et le panneau reseau affichaient des tirets.
+# FR | L'integration Beem Energy est la premiere vraie source : son
+# FR | EnergySwitch a deux pinces, exposees en `..._ch_0_*` et `..._ch_1_*`.
+# FR | Ce fichier les transforme exactement en entites lues par le dashboard,
+# FR | sans toucher a sa mise en page.
+#
+# EN | CLAMP MAPPING (confirmed by the owner on 2026-12-01)
+# EN |   ch 0 = grid connection. NEGATIVE = drawn from the grid (import),
+# EN |          POSITIVE = sent to the grid (export). Measured at night:
+# EN |          -855 W while the house was consuming, and the "returned"
+# EN |          counter is the one that grows - so "returned" is IMPORT here.
+# EN |   ch 1 = solar inverter. POSITIVE = production; a few watts
+# EN |          negative at night is the inverter's own standby draw.
+# EN | If a clamp is ever turned around, swap the signs below - nowhere else.
+# FR | AFFECTATION DES PINCES (confirmee par le proprietaire le 2026-12-01)
+# FR |   ch 0 = arrivee reseau. NEGATIF = soutire au reseau (import),
+# FR |          POSITIF = injecte (export). Mesure de nuit : -855 W pendant
+# FR |          que la maison consommait, et c'est le compteur « returned »
+# FR |          qui monte - « returned » est donc l'IMPORT ici.
+# FR |   ch 1 = onduleur solaire. POSITIF = production ; quelques watts
+# FR |          negatifs la nuit = veille de l'onduleur.
+# FR | Si une pince est un jour retournee, inverser les signes ici - nulle
+# FR | part ailleurs.
+#
+# EN | Entities are found by PATTERN, not by serial: the serial is
+# EN | instance-specific and this file ships to every instance. Without a
+# EN | Beem EnergySwitch every sensor below is simply unavailable.
+# FR | Les entites sont trouvees par MOTIF, pas par numero de serie : le
+# FR | numero est propre a l'instance et ce fichier part sur toutes. Sans
+# FR | EnergySwitch Beem, chaque capteur ci-dessous est simplement
+# FR | indisponible.
+#
+# EN | Beem reports W and Wh; the dashboard reads kW and kWh (the gauge
+# EN | scale, the flow diagram and vssp_energy_stat all assume them).
+# FR | Beem publie des W et des Wh ; le dashboard lit des kW et des kWh.
+#
+# EN | The beem_* sensors themselves are kept OUT of the house totals and
+# EN | of the per-device list (vssp_energy_totaux.yaml, vssp_energy_sync.py):
+# EN | they are a meter at the grid connection, not an appliance, and their
+# EN | negative watts and apparent power (VA) were being summed into
+# EN | "Home Power Consumption".
+# FR | Les capteurs beem_* eux-memes restent HORS des totaux maison et de la
+# FR | liste des appareils : c'est un compteur en tete d'installation, pas un
+# FR | appareil, et leurs watts negatifs et leur puissance apparente (VA)
+# FR | etaient additionnes dans « Home Power Consumption ».
+########################################################################
+
+# ══════════════════════════════════════════════════════════════════════
+# EN | DASHBOARD HELPERS - referenced by the house model, never created
+# EN | until now (they only existed in vssp/energy_config_snippets.yaml,
+# EN | which Home Assistant does not load). No `initial:` on the numbers so
+# EN | a value typed in the UI survives a restart.
+# FR | HELPERS DU DASHBOARD - references par le modele, jamais crees
+# FR | jusqu'ici (ils n'existaient que dans vssp/energy_config_snippets.yaml,
+# FR | que Home Assistant ne charge pas). Pas d'`initial:` sur les nombres :
+# FR | une valeur saisie dans l'interface survit a un redemarrage.
+# ══════════════════════════════════════════════════════════════════════
+input_select:
+  vssp_energy_period:
+    name: "Visio Sapiens — Energy period"
+    # EN | Stored values stay English: the dashboard JS compares them.
+    # FR | Valeurs stockees en anglais : le JS du dashboard les compare.
+    options:
+      - Day
+      - Month
+      - Year
+    icon: mdi:calendar-clock
+
+input_number:
+  vssp_solar_capacity:
+    name: "Visio Sapiens — Solar annual capacity"
+    min: 0
+    max: 50000
+    step: 10
+    unit_of_measurement: kWh
+    mode: box
+    icon: mdi:solar-power
+  vssp_tarif_revente:
+    name: "Visio Sapiens — Export tariff"
+    min: 0
+    max: 1
+    step: 0.001
+    unit_of_measurement: "€/kWh"
+    mode: box
+    icon: mdi:cash
+
+# ══════════════════════════════════════════════════════════════════════
+# EN | BEEM -> DASHBOARD SENSORS
+# FR | BEEM -> CAPTEURS DU DASHBOARD
+# ══════════════════════════════════════════════════════════════════════
+template:
+  - sensor:
+      # ── EN | Instantaneous power / FR | Puissance instantanee ─────────
+      - name: "Solar Power Production"
+        unique_id: vssp_beem_solar_power_production
+        unit_of_measurement: kW
+        device_class: power
+        state_class: measurement
+        icon: mdi:solar-power
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
+          {{ ([s | float(0), 0] | max / 1000) | round(3) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Grid Import Power"
+        unique_id: vssp_beem_grid_import_power
+        unit_of_measurement: kW
+        device_class: power
+        state_class: measurement
+        icon: mdi:transmission-tower-import
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
+          {{ ([0 - s | float(0), 0] | max / 1000) | round(3) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Grid Export Power"
+        unique_id: vssp_beem_grid_export_power
+        unit_of_measurement: kW
+        device_class: power
+        state_class: measurement
+        icon: mdi:transmission-tower-export
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
+          {{ ([s | float(0), 0] | max / 1000) | round(3) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      # ── EN | Lifetime counters (sources of the utility meters below).
+      # EN |    Named *_total so no scan ever takes them for a device.
+      # FR | Compteurs a vie (sources des compteurs de periode ci-dessous).
+      # FR |    Nommes *_total pour qu'aucun scan ne les prenne pour un
+      # FR |    appareil.
+      - name: "Solar Energy Total"
+        unique_id: vssp_beem_solar_energy_total
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total_increasing
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_energy_active_total$') | map(attribute='state') | first | default(none) %}
+          {{ (s | float(0) / 1000) | round(3) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_energy_active_total$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Grid Export Energy Total"
+        unique_id: vssp_beem_grid_export_energy_total
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total_increasing
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_total$') | map(attribute='state') | first | default(none) %}
+          {{ (s | float(0) / 1000) | round(3) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_total$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      # EN | "returned" on ch 0 is the IMPORT - see the header.
+      # FR | « returned » sur ch 0 est l'IMPORT - voir l'en-tete.
+      - name: "Grid Import Energy Total"
+        unique_id: vssp_beem_grid_import_energy_total
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total_increasing
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_returned_total$') | map(attribute='state') | first | default(none) %}
+          {{ (s | float(0) / 1000) | round(3) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_returned_total$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      # ── EN | Export revenue / FR | Revente ────────────────────────────
+      - name: "VSSP Revente Mois"
+        unique_id: vssp_revente_mois
+        unit_of_measurement: "€"
+        icon: mdi:cash-plus
+        state: >-
+          {{ (states('sensor.grid_export_energy_this_month') | float(0)
+              * states('input_number.vssp_tarif_revente') | float(0)) | round(2) }}
+        availability: "{{ is_number(states('sensor.grid_export_energy_this_month')) }}"
+
+      - name: "VSSP Revente Annee"
+        unique_id: vssp_revente_annee
+        unit_of_measurement: "€"
+        icon: mdi:cash-multiple
+        state: >-
+          {{ (states('sensor.grid_export_energy_this_year') | float(0)
+              * states('input_number.vssp_tarif_revente') | float(0)) | round(2) }}
+        availability: "{{ is_number(states('sensor.grid_export_energy_this_year')) }}"
+
+      # ── EN | Electrical readings shown on the flow diagram.
+      # EN |    Plain names, no *_power suffix: they must stay out of the
+      # EN |    power scans.
+      # FR | Mesures electriques affichees sur le schema de fonctionnement.
+      # FR |    Pas de suffixe *_power : elles doivent rester hors des scans.
+      - name: "Grid Voltage"
+        unique_id: vssp_beem_grid_voltage
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_voltage$') | map(attribute='state') | first | default(none) %}
+          {{ s | float(0) | round(1) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_voltage$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Grid Frequency"
+        unique_id: vssp_beem_grid_frequency
+        unit_of_measurement: Hz
+        device_class: frequency
+        state_class: measurement
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_frequency$') | map(attribute='state') | first | default(none) %}
+          {{ s | float(0) | round(2) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_frequency$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Grid Current"
+        unique_id: vssp_beem_grid_current
+        unit_of_measurement: A
+        device_class: current
+        state_class: measurement
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_current$') | map(attribute='state') | first | default(none) %}
+          {{ s | float(0) | round(2) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_current$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Grid Power Factor"
+        unique_id: vssp_beem_grid_power_factor
+        state_class: measurement
+        icon: mdi:angle-acute
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power_factor$') | map(attribute='state') | first | default(none) %}
+          {{ s | float(0) | abs | round(2) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power_factor$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Solar Current"
+        unique_id: vssp_beem_solar_current
+        unit_of_measurement: A
+        device_class: current
+        state_class: measurement
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_current$') | map(attribute='state') | first | default(none) %}
+          {{ s | float(0) | round(2) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_current$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+      - name: "Solar Power Factor"
+        unique_id: vssp_beem_solar_power_factor
+        state_class: measurement
+        icon: mdi:angle-acute
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power_factor$') | map(attribute='state') | first | default(none) %}
+          {{ s | float(0) | abs | round(2) }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power_factor$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+  - binary_sensor:
+      # EN | Above 20 W the inverter is producing; below, it is the standby
+      # EN | draw seen at night (about -10 W) or noise.
+      # FR | Au-dessus de 20 W l'onduleur produit ; en dessous, c'est la
+      # FR | veille vue la nuit (environ -10 W) ou du bruit.
+      - name: "Solar Inverter Running"
+        unique_id: vssp_beem_solar_inverter_running
+        device_class: running
+        state: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
+          {{ s | float(0) > 20 }}
+        availability: >-
+          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
+          {{ is_number(s) }}
+
+# ══════════════════════════════════════════════════════════════════════
+# EN | PERIOD COUNTERS - the Today / This month / This year tiles.
+# FR | COMPTEURS DE PERIODE - les tuiles Aujourd'hui / Ce mois / Cette annee.
+# ══════════════════════════════════════════════════════════════════════
+utility_meter:
+  solar_energy_today:
+    name: "Solar Energy Today"
+    source: sensor.solar_energy_total
+    cycle: daily
+  solar_energy_this_month:
+    name: "Solar Energy This Month"
+    source: sensor.solar_energy_total
+    cycle: monthly
+  solar_energy_this_year:
+    name: "Solar Energy This Year"
+    source: sensor.solar_energy_total
+    cycle: yearly
+  grid_export_energy_today:
+    name: "Grid Export Energy Today"
+    source: sensor.grid_export_energy_total
+    cycle: daily
+  grid_export_energy_this_month:
+    name: "Grid Export Energy This Month"
+    source: sensor.grid_export_energy_total
+    cycle: monthly
+  grid_export_energy_this_year:
+    name: "Grid Export Energy This Year"
+    source: sensor.grid_export_energy_total
+    cycle: yearly
