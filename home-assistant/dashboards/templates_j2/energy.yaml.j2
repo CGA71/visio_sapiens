@@ -786,7 +786,7 @@ views:
                         '<ha-icon icon="' + icon + '" style="--mdc-icon-size:34px;color:' + valColor + ';"></ha-icon>' +
                       '</div>' +
                       '<div style="color:#56707E;font-size:calc(10px * var(--vssp-scale-label, 1));">' + sub + '</div>' +
-                      '<div style="color:' + valColor + ';font-size:calc(15px * var(--vssp-scale-value, 1));font-weight:700;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
+                      '<div style="color:' + valColor + ';font-size:calc(20px * var(--vssp-scale-value, 1));font-weight:700;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
                     '</div>';
                   const arrow = (color) =>
                     '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:24px;">' +
@@ -799,7 +799,7 @@ views:
                   const exch =
                     '<div style="flex:1.2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:22px;min-width:72px;">' +
                       '<div style="text-align:center;color:#FFD700;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t('energy.stat.exported') | js }}<br>' +
-                        '<b style="font-size:calc(13px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
+                        '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
                       '<div style="display:flex;align-items:center;">' +
                         '<div style="height:2px;width:100%;background:linear-gradient(90deg,transparent,#FFD700);"></div>' +
                         '<ha-icon icon="mdi:menu-right" style="--mdc-icon-size:18px;color:#FFD700;margin-left:-8px;"></ha-icon>' +
@@ -809,7 +809,7 @@ views:
                         '<div style="height:2px;width:100%;background:linear-gradient(90deg,#FF9800,transparent);"></div>' +
                       '</div>' +
                       '<div style="text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
-                        '<b style="font-size:calc(13px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
+                        '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
                     '</div>';
                   // EN | Minimum widths: 4 nodes x 72 + 2 arrows x 24 + exchange 72
                   // EN | + gaps = 432px. At 96/44/86 they summed to 582px, wider than
@@ -821,7 +821,7 @@ views:
                   // FR | tout a droite, etait coupe par overflow:hidden.
                   // EN | Second line under a node: amps and power factor of its clamp.
                   // FR | Seconde ligne sous un noeud : intensite et cos phi de sa pince.
-                  const elec = (a, pf) => '<br><span style="color:#8FB6C9;">' +
+                  const elec = (a, pf) => '<br><span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' +
                     val(a, 2) + ' A · cos φ ' + val(pf, 2) + '</span>';
                   const legend = (color, txt) =>
                     '<div style="display:flex;align-items:center;gap:6px;">' +
@@ -835,7 +835,7 @@ views:
                       arrow('#00E5FF') +
                       node('mdi:home-lightning-bolt', '{{ t("energy.flow.home") | js }}', '{{ t("energy.flow.current_consumption") | js }}', '#56707E', val('{{ energy.totals.power }}', 2) + ' kW', '#00E5FF') +
                       exch +
-                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', val('{{ grid_voltage }}', 1) + ' V \u00B7 ' + val('{{ grid_frequency }}', 1) + ' Hz' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', '\u00A0', '#8FB6C9') +
+                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' + val('{{ grid_voltage }}', 1) + ' V \u00B7 ' + val('{{ grid_frequency }}', 1) + ' Hz</span>' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', '\u00A0', '#8FB6C9') +
                     '</div>' +
                     '<div style="display:flex;gap:20px;justify-content:center;margin-top:12px;padding-top:10px;' +
                       'border-top:1px solid rgba(0, 229, 255, 0.1);">' +
