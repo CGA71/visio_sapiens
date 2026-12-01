@@ -87,6 +87,19 @@
 # FR | appel reseau. Sur une instance sans HACS,
 # FR | `integration_entities('hacs')` renvoie une liste vide et la famille
 # FR | HACS reste simplement a zero.
+#
+# EN | HACS OR MARKETPLACE. Home Assistant 2026.11 replaced HACS with a core
+# EN | integration, `marketplace`, and moved every card/integration update
+# EN | entity onto it. `integration_entities('hacs')` then returned nothing,
+# EN | the HACS family read zero and those updates fell into SYSTEM. Both
+# EN | domains are summed so either kind of instance is counted right; the
+# EN | sensor keeps its `hacs` id because the dashboards are bound to it.
+# FR | HACS OU MARKETPLACE. Home Assistant 2026.11 a remplace HACS par une
+# FR | integration native, `marketplace`, et y a deplace toutes les entites
+# FR | de mise a jour des cartes/integrations. `integration_entities('hacs')`
+# FR | ne renvoyait alors plus rien, la famille HACS valait zero et ces mises
+# FR | a jour tombaient dans SYSTEME. Les deux domaines sont additionnes ;
+# FR | le capteur garde son id `hacs`, les dashboards y sont lies.
 ########################################################################
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -164,7 +177,7 @@ template:
         unique_id: vssp_updates_system
         icon: mdi:home-assistant
         state: >-
-          {% set hacs = integration_entities('hacs') %}
+          {% set hacs = integration_entities('hacs') + integration_entities('marketplace') %}
           {% set pending = states.update | selectattr('state', 'eq', 'on')
                | sort(attribute='name') | list %}
           {% set firmware = pending
@@ -175,7 +188,7 @@ template:
              | reject('in', hacs) | reject('in', firmware) | list | count }}
         attributes:
           entity_ids: >-
-            {% set hacs = integration_entities('hacs') %}
+            {% set hacs = integration_entities('hacs') + integration_entities('marketplace') %}
             {% set pending = states.update | selectattr('state', 'eq', 'on')
                  | sort(attribute='name') | list %}
             {% set firmware = pending
@@ -193,13 +206,13 @@ template:
         unique_id: vssp_updates_hacs
         icon: mdi:puzzle-outline
         state: >-
-          {% set hacs = integration_entities('hacs') %}
+          {% set hacs = integration_entities('hacs') + integration_entities('marketplace') %}
           {{ states.update | selectattr('state', 'eq', 'on')
              | map(attribute='entity_id') | select('in', hacs)
              | list | count }}
         attributes:
           entity_ids: >-
-            {% set hacs = integration_entities('hacs') %}
+            {% set hacs = integration_entities('hacs') + integration_entities('marketplace') %}
             {{ states.update | selectattr('state', 'eq', 'on')
                | sort(attribute='name') | map(attribute='entity_id')
                | select('in', hacs) | list }}

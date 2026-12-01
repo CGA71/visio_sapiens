@@ -283,6 +283,50 @@ class MiniWS:
                     raise WSError(err)
                 return msg.get("result")
 
+    # EN | The card store. Home Assistant 2026.11 absorbed HACS into a core
+    # EN | integration, Marketplace: on first start it deletes
+    # EN | custom_components/hacs, converts its storage, and every hacs/*
+    # EN | command answers "Unknown command." while the cards are all still
+    # EN | installed. Same verbs, same fields (full_name, installed, domain,
+    # EN | installed_version, category plugin/integration), new names - and
+    # EN | download became install. Marketplace is tried first; HACS only
+    # EN | when Home Assistant does not know the command, so an instance
+    # EN | still on HACS keeps working and a real Marketplace error (GitHub
+    # EN | not connected, warning not accepted) is reported, not masked.
+    # FR | La boutique de cartes. Home Assistant 2026.11 a absorbe HACS dans
+    # FR | une integration native, Marketplace : au premier demarrage il
+    # FR | supprime custom_components/hacs, convertit son stockage, et toute
+    # FR | commande hacs/* repond « Unknown command. » alors que les cartes
+    # FR | sont toujours installees. Memes verbes, memes champs, nouveaux
+    # FR | noms - et download est devenu install. Marketplace d abord ; HACS
+    # FR | seulement si Home Assistant ne connait pas la commande, pour
+    # FR | qu une instance encore sous HACS continue de marcher et qu une
+    # FR | vraie erreur Marketplace soit remontee, pas masquee.
+    STORE_COMMANDS = {
+        "list": ("marketplace/repositories/list", "hacs/repositories/list"),
+        "add": ("marketplace/repositories/add", "hacs/repositories/add"),
+        "install": ("marketplace/repository/install",
+                    "hacs/repository/download"),
+    }
+
+    def store(self, verb: str, **fields):
+        """EN | Run a card-store command on Marketplace, or on HACS before it.
+        FR | Execute une commande de boutique sur Marketplace, ou sur HACS."""
+        names = self.STORE_COMMANDS[verb]
+        known = getattr(self, "_store_index", None)
+        last: WSError | None = None
+        for index in ([known] if known is not None else range(len(names))):
+            try:
+                result = self.command({"type": names[index], **fields})
+                self._store_index = index
+                return result
+            except WSError as exc:
+                if "unknown command" not in str(exc).lower():
+                    raise
+                last = exc
+        raise WSError(f"no card store answered ({last}) - neither the "
+                      "Marketplace integration nor HACS is loaded")
+
 
 
 

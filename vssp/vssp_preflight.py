@@ -173,7 +173,7 @@ def main() -> int:
         hacs_rule = man.get("hacs") or {}
         repos: list = []
         try:
-            repos = ws.command({"type": "hacs/repositories/list"}) or []
+            repos = ws.store("list") or []
             print(f"  {GREEN}OK{RESET}   HACS answering  "
                   f"{DIM}{len(repos)} repositories known{RESET}")
         except (WSError, OSError) as exc:

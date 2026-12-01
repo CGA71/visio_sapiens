@@ -708,8 +708,7 @@ def download(ws, repo: dict) -> str:
     """EN | Returns "" on success, the error sentence otherwise.
     FR | Renvoie "" en cas de succes, la phrase d'erreur sinon."""
     try:
-        ws.command({"type": "hacs/repository/download",
-                    "repository": str(repo.get("id"))})
+        ws.store("install", repository=str(repo.get("id")))
         return ""
     except (WSError, OSError) as exc:
         return str(exc) or exc.__class__.__name__
@@ -827,7 +826,7 @@ def run(args) -> int:
         # ── EN | HACS cards and integrations ────────────────────────────
         # FR | Cartes et integrations HACS
         try:
-            repos = ws.command({"type": "hacs/repositories/list"}) or []
+            repos = ws.store("list") or []
             report["hacs"]["available"] = True
         except (WSError, OSError) as exc:
             repos = []
@@ -861,9 +860,8 @@ def run(args) -> int:
                 # FR | installation seulement : une verification ne doit
                 # FR | jamais rien ecrire.
                 try:
-                    ws.command({"type": "hacs/repositories/add",
-                                "repository": key, "category": category})
-                    repos = ws.command({"type": "hacs/repositories/list"}) or []
+                    ws.store("add", repository=key, category=category)
+                    repos = ws.store("list") or []
                     repo = find_repo(repos, category, key)
                 except (WSError, OSError) as exc:
                     print(f"[warn] {key}: {exc}", file=sys.stderr)
