@@ -779,17 +779,17 @@ views:
                     return Number(s.state).toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
                   };
                   const node = (icon, title, sub, subColor, val, valColor) =>
-                    '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:72px;flex:1 1 0;text-align:center;white-space:normal;line-height:1.25;">' +
+                    '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:72px;flex:0 1 auto;text-align:center;white-space:normal;line-height:1.25;">' +
                       '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600;letter-spacing:.5px;">' + title + '</div>' +
                       '<div style="width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;' +
                         'background:rgba(0, 229, 255, 0.07);border:1px solid rgba(0, 229, 255, 0.2);">' +
                         '<ha-icon icon="' + icon + '" style="--mdc-icon-size:34px;color:' + valColor + ';"></ha-icon>' +
                       '</div>' +
                       '<div style="color:#56707E;font-size:calc(10px * var(--vssp-scale-label, 1));">' + sub + '</div>' +
-                      '<div style="color:' + valColor + ';font-size:calc(20px * var(--vssp-scale-value, 1));font-weight:700;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
+                      '<div style="color:' + valColor + ';font-size:calc(20px * var(--vssp-scale-value, 1));font-weight:700;white-space:nowrap;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
                     '</div>';
                   const arrow = (color) =>
-                    '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:24px;">' +
+                    '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:16px;">' +
                       '<div style="height:2px;width:100%;background:linear-gradient(90deg,transparent,' + color + ');"></div>' +
                       '<ha-icon icon="mdi:menu-right" style="--mdc-icon-size:20px;color:' + color + ';margin-left:-8px;"></ha-icon>' +
                     '</div>';
@@ -822,20 +822,20 @@ views:
                   // EN | Second line under a node: amps and power factor of its clamp.
                   // FR | Seconde ligne sous un noeud : intensite et cos phi de sa pince.
                   const elec = (a, pf) => '<br><span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' +
-                    val(a, 2) + ' A · cos φ ' + val(pf, 2) + '</span>';
+                    val(a, 2) + ' A<br>cos φ ' + val(pf, 2) + '</span>';
                   const legend = (color, txt) =>
                     '<div style="display:flex;align-items:center;gap:6px;">' +
                       '<div style="width:16px;height:2px;background:' + color + ';"></div>' +
                       '<span style="color:#8FB6C9;font-size:calc(10px * var(--vssp-scale-label, 1));">' + txt + '</span></div>';
                   return '<div style="width:100%;">' +
-                    '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:4px;">' +
+                    '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:2px;">' +
                       node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}' + elec('{{ solar_current }}', '{{ solar_pf }}'), '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3') +
                       arrow('#00FFC3') +
                       node('mdi:power-plug-battery', '{{ t("energy.flow.inverter") | js }}', '{{ t("energy.flow.status") | js }}', '#56707E', invTxt, invCol) +
                       arrow('#00E5FF') +
                       node('mdi:home-lightning-bolt', '{{ t("energy.flow.home") | js }}', '{{ t("energy.flow.current_consumption") | js }}', '#56707E', val('{{ energy.totals.power }}', 2) + ' kW', '#00E5FF') +
                       exch +
-                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' + val('{{ grid_voltage }}', 1) + ' V \u00B7 ' + val('{{ grid_frequency }}', 1) + ' Hz</span>' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', '\u00A0', '#8FB6C9') +
+                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' + val('{{ grid_voltage }}', 1) + '\u00A0V<br>' + val('{{ grid_frequency }}', 1) + '\u00A0Hz</span>' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', '\u00A0', '#8FB6C9') +
                     '</div>' +
                     '<div style="display:flex;gap:20px;justify-content:center;margin-top:12px;padding-top:10px;' +
                       'border-top:1px solid rgba(0, 229, 255, 0.1);">' +
