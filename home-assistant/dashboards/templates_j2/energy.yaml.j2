@@ -778,35 +778,62 @@ views:
                     if (!s || isNaN(Number(s.state))) return '—';
                     return Number(s.state).toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
                   };
-                  const node = (icon, title, sub, subColor, val, valColor) =>
+                  // EN | Live numbers drive the animations: a flow only moves when
+                  // EN | more than 10 W passes, and moves faster the more passes.
+                  // FR | Les valeurs pilotent les animations : un flux ne bouge
+                  // FR | qu'au-dela de 10 W, et d'autant plus vite qu'il en passe.
+                  const num = (id) => { const s = states[id]; const n = s ? Number(s.state) : NaN; return isNaN(n) ? 0 : n; };
+                  const ON = 0.01;
+                  const pSolar = num('{{ energy.solar.power }}');
+                  const pHome = num('{{ energy.totals.power }}');
+                  const pExp = num('{{ energy.grid.export_power }}');
+                  const pImp = num('{{ energy.grid.import_power }}');
+                  const dur = (kw) => Math.max(0.7, 2.6 - Math.min(kw, 5) * 0.38);
+                  const flow = (color, kw, rev) => {
+                    const on = kw > ON;
+                    let dots = '';
+                    if (on) {
+                      const d = dur(kw);
+                      for (let i = 0; i < 3; i++) {
+                        dots += '<span class="vf-dot' + (rev ? ' rev' : '') + '" style="background:' + color +
+                                ';box-shadow:0 0 6px ' + color + ';animation-duration:' + d.toFixed(2) +
+                                's;animation-delay:-' + (i * d / 3).toFixed(2) + 's;"></span>';
+                      }
+                    }
+                    return '<div class="vf-track" style="background:' + color + (on ? '40' : '1A') + ';">' + dots + '</div>';
+                  };
+                  const node = (icon, title, sub, subColor, val, valColor, live, iconCls, badge) =>
                     '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:72px;flex:0 1 auto;text-align:center;white-space:normal;line-height:1.25;">' +
                       '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600;letter-spacing:.5px;">' + title + '</div>' +
-                      '<div style="width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;' +
-                        'background:rgba(0, 229, 255, 0.07);border:1px solid rgba(0, 229, 255, 0.2);">' +
-                        '<ha-icon icon="' + icon + '" style="--mdc-icon-size:34px;color:' + valColor + ';"></ha-icon>' +
+                      '<div class="vf-box' + (live ? ' vf-live' : '') + '" style="--vf-glow:' + valColor + '80;">' +
+                        '<ha-icon icon="' + icon + '" class="' + (live ? iconCls : '') + '" style="--mdc-icon-size:34px;color:' + valColor + ';opacity:' + (live ? 1 : .55) + ';"></ha-icon>' +
+                        (badge || '') +
                       '</div>' +
                       '<div style="color:#56707E;font-size:calc(10px * var(--vssp-scale-label, 1));">' + sub + '</div>' +
                       '<div style="color:' + valColor + ';font-size:calc(20px * var(--vssp-scale-value, 1));font-weight:700;white-space:nowrap;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
                     '</div>';
-                  const arrow = (color) =>
+                  const badge = (icon, color, cls) =>
+                    '<ha-icon icon="' + icon + '" class="vf-badge ' + (cls || '') + '" style="color:' + color + ';"></ha-icon>';
+                  const arrow = (color, kw) =>
                     '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:16px;">' +
-                      '<div style="height:2px;width:100%;background:linear-gradient(90deg,transparent,' + color + ');"></div>' +
-                      '<ha-icon icon="mdi:menu-right" style="--mdc-icon-size:20px;color:' + color + ';margin-left:-8px;"></ha-icon>' +
+                      flow(color, kw, false) +
+                      '<ha-icon icon="mdi:menu-right" class="' + (kw > ON ? 'vf-chev' : '') + '" style="--mdc-icon-size:20px;color:' + color + ';margin-left:-8px;opacity:' + (kw > ON ? 1 : .35) + ';"></ha-icon>' +
                     '</div>';
                   const inv = states['{{ energy.solar.inverter_running }}'];
-                  const invTxt = !inv ? '{{ t("energy.flow.status_unknown") | js }}' : (inv.state === 'on' ? '{{ t("energy.flow.running") | js }}' : '{{ t("energy.flow.stopped") | js }}');
-                  const invCol = (inv && inv.state === 'on') ? '#00FFC3' : '#FF3D71';
+                  const invOn = !!(inv && inv.state === 'on');
+                  const invTxt = !inv ? '{{ t("energy.flow.status_unknown") | js }}' : (invOn ? '{{ t("energy.flow.running") | js }}' : '{{ t("energy.flow.stopped") | js }}');
+                  const invCol = invOn ? '#00FFC3' : '#FF3D71';
                   const exch =
                     '<div style="flex:1.2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:22px;min-width:72px;">' +
                       '<div style="text-align:center;color:#FFD700;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t('energy.stat.exported') | js }}<br>' +
                         '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
                       '<div style="display:flex;align-items:center;">' +
-                        '<div style="height:2px;width:100%;background:linear-gradient(90deg,transparent,#FFD700);"></div>' +
-                        '<ha-icon icon="mdi:menu-right" style="--mdc-icon-size:18px;color:#FFD700;margin-left:-8px;"></ha-icon>' +
+                        flow('#FFD700', pExp, false) +
+                        '<ha-icon icon="mdi:menu-right" class="' + (pExp > ON ? 'vf-chev' : '') + '" style="--mdc-icon-size:18px;color:#FFD700;margin-left:-8px;opacity:' + (pExp > ON ? 1 : .35) + ';"></ha-icon>' +
                       '</div>' +
                       '<div style="display:flex;align-items:center;">' +
-                        '<ha-icon icon="mdi:menu-left" style="--mdc-icon-size:18px;color:#FF9800;margin-right:-8px;"></ha-icon>' +
-                        '<div style="height:2px;width:100%;background:linear-gradient(90deg,#FF9800,transparent);"></div>' +
+                        '<ha-icon icon="mdi:menu-left" class="' + (pImp > ON ? 'vf-chev-rev' : '') + '" style="--mdc-icon-size:18px;color:#FF9800;margin-right:-8px;opacity:' + (pImp > ON ? 1 : .35) + ';"></ha-icon>' +
+                        flow('#FF9800', pImp, true) +
                       '</div>' +
                       '<div style="text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
                         '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
@@ -829,13 +856,19 @@ views:
                       '<span style="color:#8FB6C9;font-size:calc(10px * var(--vssp-scale-label, 1));">' + txt + '</span></div>';
                   return '<div style="width:100%;">' +
                     '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:2px;">' +
-                      node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}' + elec('{{ solar_current }}', '{{ solar_pf }}'), '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3') +
-                      arrow('#00FFC3') +
-                      node('mdi:power-plug-battery', '{{ t("energy.flow.inverter") | js }}', '{{ t("energy.flow.status") | js }}', '#56707E', invTxt, invCol) +
-                      arrow('#00E5FF') +
-                      node('mdi:home-lightning-bolt', '{{ t("energy.flow.home") | js }}', '{{ t("energy.flow.current_consumption") | js }}', '#56707E', val('{{ energy.totals.power }}', 2) + ' kW', '#00E5FF') +
+                      node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}' + elec('{{ solar_current }}', '{{ solar_pf }}'), '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3',
+                           pSolar > ON, 'vf-shine', pSolar > ON ? badge('mdi:white-balance-sunny', '#FFD700', 'vf-spin') : badge('mdi:weather-night', '#56707E', '')) +
+                      arrow('#00FFC3', pSolar) +
+                      node('mdi:current-ac', '{{ t("energy.flow.inverter") | js }}', '{{ t("energy.flow.status") | js }}', '#56707E', invTxt, invCol,
+                           invOn, 'vf-pulse', invOn ? badge('mdi:flash', '#FFD700', 'vf-blink') : '') +
+                      arrow('#00E5FF', pSolar) +
+                      node('mdi:home-lightning-bolt-outline', '{{ t("energy.flow.home") | js }}', '{{ t("energy.flow.current_consumption") | js }}', '#56707E', val('{{ energy.totals.power }}', 2) + ' kW', '#00E5FF',
+                           pHome > ON, 'vf-pulse', '') +
                       exch +
-                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' + val('{{ grid_voltage }}', 1) + '\u00A0V<br>' + val('{{ grid_frequency }}', 1) + '\u00A0Hz</span>' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', '\u00A0', '#8FB6C9') +
+                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' + val('{{ grid_voltage }}', 1) + ' V<br>' + val('{{ grid_frequency }}', 1) + ' Hz</span>' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', ' ',
+                           pImp > ON ? '#FF9800' : (pExp > ON ? '#FFD700' : '#8FB6C9'),
+                           pImp > ON || pExp > ON, 'vf-pulse',
+                           pImp > ON ? badge('mdi:arrow-down-bold', '#FF9800', 'vf-drop') : (pExp > ON ? badge('mdi:arrow-up-bold', '#FFD700', 'vf-rise') : '')) +
                     '</div>' +
                     '<div style="display:flex;gap:20px;justify-content:center;margin-top:12px;padding-top:10px;' +
                       'border-top:1px solid rgba(0, 229, 255, 0.1);">' +
@@ -843,6 +876,41 @@ views:
                       legend('#FFD700', '{{ t("energy.stat.exported") | js }}') + legend('#FF9800', '{{ t("energy.stat.imported") | js }}') +
                     '</div></div>';
                 ]]]
+            # EN | Keyframes for the flow diagram. extra_styles lands in the
+            # EN | card's shadow root, the same root the custom_fields HTML is
+            # EN | rendered into, so these classes reach it.
+            # FR | Images-cles du schema. extra_styles est injecte dans la
+            # FR | racine fantome de la carte, celle ou est rendu le HTML des
+            # FR | custom_fields : ces classes l'atteignent.
+            extra_styles: |
+              .vf-track { position: relative; flex: 1; width: 100%; height: 3px; border-radius: 2px; overflow: hidden; }
+              .vf-dot { position: absolute; top: 0; left: -22%; width: 22%; height: 100%; border-radius: 2px; animation: vf-run linear infinite; }
+              .vf-dot.rev { animation-name: vf-run-rev; }
+              @keyframes vf-run { from { left: -22%; } to { left: 100%; } }
+              @keyframes vf-run-rev { from { left: 100%; } to { left: -22%; } }
+              .vf-box { position: relative; width: 64px; height: 64px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: rgba(0, 229, 255, 0.07); border: 1px solid rgba(0, 229, 255, 0.2); }
+              .vf-box.vf-live { animation: vf-halo 2.6s ease-in-out infinite; }
+              @keyframes vf-halo { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 16px 2px var(--vf-glow); } }
+              .vf-pulse { animation: vf-pulse 2.2s ease-in-out infinite; }
+              @keyframes vf-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+              .vf-shine { animation: vf-shine 3s ease-in-out infinite; }
+              @keyframes vf-shine { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.45) drop-shadow(0 0 6px #00FFC3); } }
+              .vf-badge { position: absolute; top: -9px; right: -9px; --mdc-icon-size: 20px; }
+              .vf-spin { animation: vf-spin 8s linear infinite; }
+              @keyframes vf-spin { to { transform: rotate(360deg); } }
+              .vf-blink { animation: vf-blink 1.4s ease-in-out infinite; }
+              @keyframes vf-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+              .vf-drop { animation: vf-drop 1.6s ease-in-out infinite; }
+              @keyframes vf-drop { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+              .vf-rise { animation: vf-rise 1.6s ease-in-out infinite; }
+              @keyframes vf-rise { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-3px); } }
+              .vf-chev { animation: vf-nudge 1.2s ease-in-out infinite; }
+              .vf-chev-rev { animation: vf-nudge-rev 1.2s ease-in-out infinite; }
+              @keyframes vf-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+              @keyframes vf-nudge-rev { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-3px); } }
+              @media (prefers-reduced-motion: reduce) {
+                .vf-dot, .vf-live, .vf-pulse, .vf-shine, .vf-spin, .vf-blink, .vf-drop, .vf-rise, .vf-chev, .vf-chev-rev { animation: none !important; }
+              }
             styles:
               grid:
                 - grid-template-areas: '"diagram"'
