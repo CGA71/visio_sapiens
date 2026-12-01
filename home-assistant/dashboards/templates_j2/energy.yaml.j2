@@ -771,7 +771,7 @@ views:
                     return Number(s.state).toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
                   };
                   const node = (icon, title, sub, subColor, val, valColor) =>
-                    '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:96px;">' +
+                    '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:72px;text-align:center;">' +
                       '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600;letter-spacing:.5px;">' + title + '</div>' +
                       '<div style="width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;' +
                         'background:rgba(0, 229, 255, 0.07);border:1px solid rgba(0, 229, 255, 0.2);">' +
@@ -781,7 +781,7 @@ views:
                       '<div style="color:' + valColor + ';font-size:calc(15px * var(--vssp-scale-value, 1));font-weight:700;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
                     '</div>';
                   const arrow = (color) =>
-                    '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:44px;">' +
+                    '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:24px;">' +
                       '<div style="height:2px;width:100%;background:linear-gradient(90deg,transparent,' + color + ');"></div>' +
                       '<ha-icon icon="mdi:menu-right" style="--mdc-icon-size:20px;color:' + color + ';margin-left:-8px;"></ha-icon>' +
                     '</div>';
@@ -789,7 +789,7 @@ views:
                   const invTxt = !inv ? '{{ t("energy.flow.status_unknown") | js }}' : (inv.state === 'on' ? '{{ t("energy.flow.running") | js }}' : '{{ t("energy.flow.stopped") | js }}');
                   const invCol = (inv && inv.state === 'on') ? '#00FFC3' : '#FF3D71';
                   const exch =
-                    '<div style="flex:1.2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:22px;min-width:86px;">' +
+                    '<div style="flex:1.2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:22px;min-width:72px;">' +
                       '<div style="text-align:center;color:#FFD700;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t('energy.stat.exported') | js }}<br>' +
                         '<b style="font-size:calc(13px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
                       '<div style="display:flex;align-items:center;">' +
@@ -803,6 +803,14 @@ views:
                       '<div style="text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
                         '<b style="font-size:calc(13px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
                     '</div>';
+                  // EN | Minimum widths: 4 nodes x 72 + 2 arrows x 24 + exchange 72
+                  // EN | + gaps = 432px. At 96/44/86 they summed to 582px, wider than
+                  // EN | the 467px this panel gets on an iPad in landscape, and the
+                  // EN | Grid node at the far right was clipped by overflow:hidden.
+                  // FR | Largeurs minimales : 4 noeuds x 72 + 2 fleches x 24 + echange
+                  // FR | 72 + espaces = 432px. A 96/44/86 elles faisaient 582px, plus
+                  // FR | que les 467px de ce panneau sur iPad paysage : le noeud Reseau,
+                  // FR | tout a droite, etait coupe par overflow:hidden.
                   // EN | Second line under a node: amps and power factor of its clamp.
                   // FR | Seconde ligne sous un noeud : intensite et cos phi de sa pince.
                   const elec = (a, pf) => '<br><span style="color:#8FB6C9;">' +
