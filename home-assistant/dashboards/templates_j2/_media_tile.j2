@@ -79,9 +79,36 @@
 {% set connected = role.entity | length > 0 %}
                     - type: custom:button-card
                       template: vssp_panel
+{% if connected %}
+                      {# EN | THE WRAPPER NEEDS THE ENTITY TOO, even though it
+                         EN | displays nothing itself. button-card evaluates the
+                         EN | `[[[ ]]]` templates it finds anywhere in its own
+                         EN | config - including inside custom_fields, where the
+                         EN | nested cards live - using ITS context, not theirs.
+                         EN | Without an entity here, every capability check in
+                         EN | the cards below died on
+                         EN | "Cannot read properties of undefined (reading
+                         EN | 'attributes')" and the whole MEDIA panel rendered
+                         EN | as ButtonCardJSTemplateError. Seen on screen, not
+                         EN | deduced.
+                         FR | L ENVELOPPE A BESOIN DE L ENTITE AUSSI, alors
+                         FR | qu elle n affiche rien elle-meme. button-card
+                         FR | evalue les templates `[[[ ]]]` qu il trouve
+                         FR | n importe ou dans sa propre configuration - y
+                         FR | compris dans custom_fields, ou vivent les cartes
+                         FR | imbriquees - avec SON contexte, pas le leur.
+                         FR | Sans entite ici, chaque test de capacite des
+                         FR | cartes ci-dessous mourait sur « Cannot read
+                         FR | properties of undefined (reading 'attributes') »
+                         FR | et tout le panneau MEDIA s affichait en
+                         FR | ButtonCardJSTemplateError. Vu a l ecran, pas
+                         FR | deduit. #}
+                      entity: {{ role.entity }}
+{% endif %}
                       show_icon: false
                       show_name: false
                       show_label: false
+                      show_state: false
                       styles:
                         card:
                           - padding: 10px 12px
@@ -397,13 +424,31 @@
                                         - color: >
                                             [[[ return entity.attributes.is_volume_muted
                                                   ? "#FF4D6D" : "rgba(143,182,201,.8)"; ]]]
+                                    {# EN | more-info rather than a templated
+                                       EN | service call. button-card does not
+                                       EN | evaluate `[[[ ]]]` inside
+                                       EN | service_data with an entity in
+                                       EN | scope, so
+                                       EN | `!entity.attributes.is_volume_muted`
+                                       EN | threw and took the whole MEDIA
+                                       EN | panel down with it. Mute is one tap
+                                       EN | away in the dialog, and a button
+                                       EN | that works beats a button that is
+                                       EN | one character shorter.
+                                       FR | more-info plutot qu un appel de
+                                       FR | service template. button-card
+                                       FR | n evalue pas les `[[[ ]]]` dans
+                                       FR | service_data avec une entite dans
+                                       FR | la portee :
+                                       FR | `!entity.attributes.is_volume_muted`
+                                       FR | levait donc une erreur et emportait
+                                       FR | tout le panneau MEDIA avec lui. La
+                                       FR | coupure du son est a un clic dans
+                                       FR | la boite de dialogue, et un bouton
+                                       FR | qui marche vaut mieux qu un bouton
+                                       FR | plus court d un caractere. #}
                                     tap_action:
-                                      action: call-service
-                                      service: media_player.volume_mute
-                                      service_data:
-                                        entity_id: {{ entity }}
-                                        is_volume_muted: >
-                                          [[[ return !entity.attributes.is_volume_muted; ]]]
+                                      action: more-info
 {% endmacro %}
 
 
