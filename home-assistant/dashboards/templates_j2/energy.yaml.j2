@@ -104,7 +104,14 @@ views:
     type: custom:grid-layout
     layout:
       grid-template-columns: max-content 1fr 1fr 1fr 1fr 1fr
-      grid-template-rows: auto 418px 236px auto
+      # EN | Row 3 (flow / grid) was 236px; with the Beem readings the Grid
+      # EN | panel needs ~285px, and both frames spilled onto the board.
+      # EN | Row 4 (board) is fixed and scrolls inside its frame.
+      # FR | La ligne 3 (schema / reseau) faisait 236px ; avec les mesures
+      # FR | Beem le panneau Reseau demande ~285px, et les deux cadres
+      # FR | debordaient sur le tableau. La ligne 4 (tableau) est fixe et
+      # FR | defile dans son cadre.
+      grid-template-rows: auto 418px 300px 380px
       grid-template-areas: |
         "nav header header header header header"
         "nav solar solar devices devices total"
@@ -732,6 +739,7 @@ views:
               display: flex;
               flex-direction: column;
               height: 100%;
+              box-sizing: border-box;
               background: var(--card-background-color, rgba(8,18,28,0.75));
               border-radius: var(--ha-card-border-radius, 20px);
               border: 1px solid rgba(0, 229, 255, 0.28);
@@ -861,6 +869,7 @@ views:
               display: flex;
               flex-direction: column;
               height: 100%;
+              box-sizing: border-box;
               background: var(--card-background-color, rgba(8,18,28,0.75));
               border-radius: var(--ha-card-border-radius, 20px);
               border: 1px solid rgba(0, 229, 255, 0.28);
@@ -991,9 +1000,16 @@ views:
           grid-area: board
         card_mod:
           style: |
+            {# EN | Fixed height (row 4 of the grid), the content scrolls.
+               FR | Hauteur fixe (ligne 4 de la grille), le contenu defile. #}
             :host {
               display: flex;
               flex-direction: column;
+              height: 100%;
+              box-sizing: border-box;
+              overflow-y: auto;
+              scrollbar-width: thin;
+              scrollbar-color: rgba(0, 229, 255, 0.45) transparent;
               background: var(--card-background-color, rgba(8,18,28,0.75));
               border-radius: var(--ha-card-border-radius, 20px);
               border: 1px solid rgba(0, 229, 255, 0.28);
