@@ -27,18 +27,36 @@
 # EN |          POSITIVE = sent to the grid (export). Measured at night:
 # EN |          -855 W while the house was consuming, and the "returned"
 # EN |          counter is the one that grows - so "returned" is IMPORT here.
-# EN |   ch 1 = solar inverter. POSITIVE = production; a few watts
-# EN |          negative at night is the inverter's own standby draw.
+# EN |   ch 1 = solar inverter. NEGATIVE = production. Measured on the
+# EN |          morning of 2026-12-02: -11 W at night, then -31 W at dawn
+# EN |          down to -1775 W at 08:30 UTC (cos phi 0.99), and only the
+# EN |          "returned" counter grew. The first version assumed the
+# EN |          opposite and showed 0 kW all day.
 # EN | If a clamp is ever turned around, swap the signs below - nowhere else.
 # FR | AFFECTATION DES PINCES (confirmee par le proprietaire le 2026-12-01)
 # FR |   ch 0 = arrivee reseau. NEGATIF = soutire au reseau (import),
 # FR |          POSITIF = injecte (export). Mesure de nuit : -855 W pendant
 # FR |          que la maison consommait, et c'est le compteur « returned »
 # FR |          qui monte - « returned » est donc l'IMPORT ici.
-# FR |   ch 1 = onduleur solaire. POSITIF = production ; quelques watts
-# FR |          negatifs la nuit = veille de l'onduleur.
+# FR |   ch 1 = onduleur solaire. NEGATIF = production. Mesure le matin du
+# FR |          2026-12-02 : -11 W la nuit, puis -31 W a l'aube jusqu'a
+# FR |          -1775 W a 08:30 UTC (cos phi 0,99), et seul le compteur
+# FR |          « returned » montait. La premiere version supposait l'inverse
+# FR |          et affichait 0 kW toute la journee.
 # FR | Si une pince est un jour retournee, inverser les signes ici - nulle
 # FR | part ailleurs.
+#
+# EN | ENERGY COUNTERS: the Beem *_energy_active_* counters are NOT used.
+# EN | They jump back and forth (ch 0: 0 -> 9223 Wh -> 16 Wh within hours),
+# EN | and each jump up was counted again by the utility meters - 259 kWh
+# EN | "exported" on a December morning. The totals below integrate the
+# EN | power sensors instead, which only ever move with real watts.
+# FR | COMPTEURS D'ENERGIE : les compteurs Beem *_energy_active_* ne sont
+# FR | PAS utilises. Ils font des allers-retours (ch 0 : 0 -> 9223 Wh ->
+# FR | 16 Wh en quelques heures) et chaque remontee etait recomptee par les
+# FR | utility meters - 259 kWh « exportes » un matin de decembre. Les
+# FR | totaux ci-dessous integrent les puissances, qui ne bougent qu'avec de
+# FR | vrais watts.
 #
 # EN | Entities are found by PATTERN, not by serial: the serial is
 # EN | instance-specific and this file ships to every instance. Without a
@@ -117,7 +135,7 @@ template:
         icon: mdi:solar-power
         state: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
-          {{ ([s | float(0), 0] | max / 1000) | round(3) }}
+          {{ ([0 - s | float(0), 0] | max / 1000) | round(3) }}
         availability: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
           {{ is_number(s) }}
@@ -149,47 +167,36 @@ template:
           {{ is_number(s) }}
 
       # ── EN | Lifetime counters (sources of the utility meters below).
-      # EN |    Named *_total so no scan ever takes them for a device.
+      # EN |    Named *_total so no scan ever takes them for a device. They
+      # EN |    pass on the integrals at the bottom of this file - see the
+      # EN |    header for why the Beem counters are not read.
       # FR | Compteurs a vie (sources des compteurs de periode ci-dessous).
       # FR |    Nommes *_total pour qu'aucun scan ne les prenne pour un
-      # FR |    appareil.
+      # FR |    appareil. Ils relaient les integrales en bas de ce fichier -
+      # FR |    voir l'en-tete pour la raison.
       - name: "Solar Energy Total"
         unique_id: vssp_beem_solar_energy_total
         unit_of_measurement: kWh
         device_class: energy
         state_class: total_increasing
-        state: >-
-          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_energy_active_total$') | map(attribute='state') | first | default(none) %}
-          {{ (s | float(0) / 1000) | round(3) }}
-        availability: >-
-          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_energy_active_total$') | map(attribute='state') | first | default(none) %}
-          {{ is_number(s) }}
+        state: "{{ states('sensor.vssp_solar_energy_integral') | float(0) | round(3) }}"
+        availability: "{{ is_number(states('sensor.vssp_solar_energy_integral')) }}"
 
       - name: "Grid Export Energy Total"
         unique_id: vssp_beem_grid_export_energy_total
         unit_of_measurement: kWh
         device_class: energy
         state_class: total_increasing
-        state: >-
-          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_total$') | map(attribute='state') | first | default(none) %}
-          {{ (s | float(0) / 1000) | round(3) }}
-        availability: >-
-          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_total$') | map(attribute='state') | first | default(none) %}
-          {{ is_number(s) }}
+        state: "{{ states('sensor.vssp_grid_export_energy_integral') | float(0) | round(3) }}"
+        availability: "{{ is_number(states('sensor.vssp_grid_export_energy_integral')) }}"
 
-      # EN | "returned" on ch 0 is the IMPORT - see the header.
-      # FR | « returned » sur ch 0 est l'IMPORT - voir l'en-tete.
       - name: "Grid Import Energy Total"
         unique_id: vssp_beem_grid_import_energy_total
         unit_of_measurement: kWh
         device_class: energy
         state_class: total_increasing
-        state: >-
-          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_returned_total$') | map(attribute='state') | first | default(none) %}
-          {{ (s | float(0) / 1000) | round(3) }}
-        availability: >-
-          {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_energy_active_returned_total$') | map(attribute='state') | first | default(none) %}
-          {{ is_number(s) }}
+        state: "{{ states('sensor.vssp_grid_import_energy_integral') | float(0) | round(3) }}"
+        availability: "{{ is_number(states('sensor.vssp_grid_import_energy_integral')) }}"
 
       # ── EN | Export revenue / FR | Revente ────────────────────────────
       - name: "VSSP Revente Mois"
@@ -286,19 +293,53 @@ template:
           {{ is_number(s) }}
 
   - binary_sensor:
-      # EN | Above 20 W the inverter is producing; below, it is the standby
-      # EN | draw seen at night (about -10 W) or noise.
-      # FR | Au-dessus de 20 W l'onduleur produit ; en dessous, c'est la
-      # FR | veille vue la nuit (environ -10 W) ou du bruit.
+      # EN | Beyond 20 W produced (below -20 W, see the header) the inverter
+      # EN | is running; the -11 W seen at night is its standby reading.
+      # FR | Au-dela de 20 W produits (sous -20 W, voir l'en-tete)
+      # FR | l'onduleur tourne ; les -11 W vus la nuit sont sa veille.
       - name: "Solar Inverter Running"
         unique_id: vssp_beem_solar_inverter_running
         device_class: running
         state: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
-          {{ s | float(0) > 20 }}
+          {{ s | float(0) < -20 }}
         availability: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_1_power$') | map(attribute='state') | first | default(none) %}
           {{ is_number(s) }}
+
+# ══════════════════════════════════════════════════════════════════════
+# EN | ENERGY INTEGRALS - kW -> kWh. Named vssp_* so the device scan skips
+# EN | them. max_sub_interval keeps them counting while the power holds
+# EN | steady and its sensor does not change.
+# FR | INTEGRALES D'ENERGIE - kW -> kWh. Nommees vssp_* pour que le scan
+# FR | des appareils les ignore. max_sub_interval les fait avancer meme
+# FR | quand la puissance reste stable et que son capteur ne change pas.
+# ══════════════════════════════════════════════════════════════════════
+sensor:
+  - platform: integration
+    name: "VSSP Solar Energy Integral"
+    unique_id: vssp_solar_energy_integral
+    source: sensor.solar_power_production
+    method: left
+    round: 4
+    max_sub_interval:
+      minutes: 1
+  - platform: integration
+    name: "VSSP Grid Export Energy Integral"
+    unique_id: vssp_grid_export_energy_integral
+    source: sensor.grid_export_power
+    method: left
+    round: 4
+    max_sub_interval:
+      minutes: 1
+  - platform: integration
+    name: "VSSP Grid Import Energy Integral"
+    unique_id: vssp_grid_import_energy_integral
+    source: sensor.grid_import_power
+    method: left
+    round: 4
+    max_sub_interval:
+      minutes: 1
 
 # ══════════════════════════════════════════════════════════════════════
 # EN | PERIOD COUNTERS - the Today / This month / This year tiles.
