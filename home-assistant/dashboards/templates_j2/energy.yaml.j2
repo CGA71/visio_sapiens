@@ -222,44 +222,62 @@ views:
                   style: |
                     :host { flex: 1 1 0; }
                 cards:
-                  - type: custom:apexcharts-card
-                    chart_type: radialBar
-                    header:
-                      show: false
-                    series:
-                      - entity: {{ energy.solar.power }}
-                        name: "{{ t('energy.flow.current_production') }}"
-                        min: 0
-                        max: 10                                  # TODO : puissance crête kW
-                    apex_config:
-                      chart:
-                        height: 168
-                      plotOptions:
-                        radialBar:
-                          startAngle: -110
-                          endAngle: 110
-                          hollow:
-                            size: "64%"
-                          track:
-                            background: "rgba(255,255,255,0.07)"
-                          dataLabels:
-                            name:
-                              show: false
-                            value:
-                              fontSize: "24px"
-                              fontWeight: 700
-                              color: "#FFFFFF"
-                              offsetY: 4
-                      colors: ["#00FFC3"]
-                      stroke:
-                        lineCap: round
-                    card_mod:
-                      style: |
-                        ha-card {
-                          background: transparent !important;
-                          border: none !important;
-                          box-shadow: none !important;
-                        }
+                  # EN | Drawn as an SVG arc, not an apexcharts radialBar: the
+                  # EN | radialBar rendered at its 300px fallback inside a 142px
+                  # EN | column (cut off on the right) and only printed a bare
+                  # EN | percentage ("18") with no unit, title or scale.
+                  # EN | Scale: energy.solar.peak_kw in the house model, 10 kW
+                  # EN | when it is not set.
+                  # FR | Dessinee en arc SVG, pas en radialBar apexcharts : le
+                  # FR | radialBar se rendait a sa largeur de repli de 300px dans
+                  # FR | une colonne de 142px (coupe a droite) et n'affichait
+                  # FR | qu'un pourcentage nu (« 18 ») sans unite, titre ni
+                  # FR | echelle. Echelle : energy.solar.peak_kw du modele,
+                  # FR | 10 kW s'il n'est pas renseigne.
+                  - type: custom:button-card
+                    entity: {{ energy.solar.power }}
+                    show_icon: false
+                    show_name: false
+                    show_state: false
+                    custom_fields:
+                      gauge: |
+                        [[[
+                          const LOCALE = '{{ locale_tag }}';
+                          const MAX = {{ energy.solar.peak_kw | default(10) }};
+                          const n = entity ? Number(entity.state) : NaN;
+                          const kw = isNaN(n) ? null : n;
+                          const fmt = (v, d) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+                          // EN | 220-degree arc, open at the bottom, like the old one.
+                          // FR | Arc de 220 degres, ouvert en bas, comme l'ancien.
+                          const R = 50, CX = 60, CY = 58, A0 = -200, SWEEP = 220;
+                          const pt = (deg) => { const r = deg * Math.PI / 180; return [(CX + R * Math.cos(r)).toFixed(2), (CY + R * Math.sin(r)).toFixed(2)]; };
+                          const arc = (frac) => {
+                            const a1 = A0 + SWEEP * frac, p0 = pt(A0), p1 = pt(a1);
+                            return 'M' + p0[0] + ' ' + p0[1] + ' A' + R + ' ' + R + ' 0 ' + (SWEEP * frac > 180 ? 1 : 0) + ' 1 ' + p1[0] + ' ' + p1[1];
+                          };
+                          const frac = kw === null ? 0 : Math.max(0, Math.min(kw / MAX, 1));
+                          const lo = pt(A0), hi = pt(A0 + SWEEP);
+                          return '<svg viewBox="0 0 120 104" style="width:100%;max-width:150px;display:block;margin:0 auto;overflow:visible;">' +
+                              '<path d="' + arc(1) + '" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="9" stroke-linecap="round"/>' +
+                              (frac > 0.002 ? '<path d="' + arc(frac) + '" fill="none" stroke="#00FFC3" stroke-width="9" stroke-linecap="round" style="filter:drop-shadow(0 0 4px #00FFC380);"/>' : '') +
+                              '<text x="60" y="48" text-anchor="middle" fill="#8FB6C9" style="font-size:8px;">{{ t("energy.flow.current_production") | js }}</text>' +
+                              '<text x="60" y="66" text-anchor="middle" fill="#FFFFFF" style="font-size:17px;font-weight:700;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' +
+                                (kw === null ? '—' : fmt(kw, 2)) + '</text>' +
+                              '<text x="60" y="78" text-anchor="middle" fill="#00FFC3" style="font-size:8px;font-weight:600;">kW</text>' +
+                              '<text x="' + lo[0] + '" y="' + (Number(lo[1]) + 14) + '" text-anchor="middle" fill="#56707E" style="font-size:8px;">0</text>' +
+                              '<text x="' + hi[0] + '" y="' + (Number(hi[1]) + 14) + '" text-anchor="middle" fill="#56707E" style="font-size:8px;">' + fmt(MAX, 0) + ' kW</text>' +
+                            '</svg>';
+                        ]]]
+                    styles:
+                      grid:
+                        - grid-template-areas: '"gauge"'
+                      card:
+                        - background: transparent
+                        - box-shadow: none
+                        - border: none
+                        - padding: 4px 0
+                        - cursor: default
+                        - pointer-events: none
 
                   - type: horizontal-stack
                     cards:
