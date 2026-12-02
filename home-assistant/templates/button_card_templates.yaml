@@ -1166,6 +1166,27 @@ vssp_energy_device_row:
     energy: >
       [[[
         const e = states[variables.energy_entity];
+        // EN | SORT, biggest consumer first. The rows are separate cards in
+        // EN | a stack whose #root is a flex column, each wrapped in a
+        // EN | hui-card: setting `order` on that wrapper re-sorts the list
+        // EN | live, on the energy shown in this row (kWh, Wh converted), with
+        // EN | no regeneration. Unknown energy sorts last; ties keep the
+        // EN | generated order. Outside a flex stack `order` does nothing.
+        // FR | TRI, plus gros consommateur en premier. Les lignes sont des
+        // FR | cartes separees d'une pile dont le #root est une colonne flex,
+        // FR | chacune dans un hui-card : regler `order` sur ce conteneur
+        // FR | retrie la liste en direct, sur l'energie affichee dans la ligne
+        // FR | (kWh, Wh convertis), sans regeneration. Energie inconnue = en
+        // FR | dernier ; a egalite, l'ordre genere est garde. Hors d'une pile
+        // FR | flex, `order` ne fait rien.
+        {
+          const n = e ? Number(e.state) : NaN;
+          const kwh = isNaN(n) ? 0 : (/^wh$/i.test(e.attributes.unit_of_measurement || '') ? n / 1000 : n);
+          const rank = String(-Math.round(Math.max(kwh, 0) * 100));
+          const apply = () => { const p = this.parentElement; if (p && p.style.order !== rank) p.style.order = rank; };
+          apply();
+          requestAnimationFrame(apply);
+        }
         if (!e || isNaN(Number(e.state)))
           return '<span style="color:var(--secondary-text-color, #56707E);font-size:calc(13px * var(--vssp-scale-value, 1))">—</span>';
         // EN | This file is not a Jinja template, so the generator cannot
