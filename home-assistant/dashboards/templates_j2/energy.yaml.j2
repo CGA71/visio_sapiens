@@ -664,72 +664,27 @@ views:
             template: vssp_section_title
             name: "{{ t('energy.panel.total_consumption') }}"
 
-          # Onglets (partagent le même input_select que la production)
-          - type: horizontal-stack
-            cards:
-              - type: custom:button-card
-                template: vssp_energy_tab
-                entity: {{ energy.period_helper }}
-                name: "{{ t('energy.tab.day') }}"
-                icon: mdi:weather-sunny
-                variables:
-                  period: Day
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: {{ energy.period_helper }}
-                    option: Day
-              - type: custom:button-card
-                template: vssp_energy_tab
-                entity: {{ energy.period_helper }}
-                name: "{{ t('energy.tab.month') }}"
-                icon: mdi:calendar-month
-                variables:
-                  period: Month
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: {{ energy.period_helper }}
-                    option: Month
-              - type: custom:button-card
-                template: vssp_energy_tab
-                entity: {{ energy.period_helper }}
-                name: "{{ t('energy.tab.year') }}"
-                icon: mdi:calendar
-                variables:
-                  period: Year
-                tap_action:
-                  action: call-service
-                  service: input_select.select_option
-                  service_data:
-                    entity_id: {{ energy.period_helper }}
-                    option: Year
-
+          # EN | Daily consumption, last 7 days, one horizontal bar per day:
+          # EN | green = solar used by the house, brown = drawn from the grid.
+          # EN | Replaces the Day / Month / Year tiles; the period tabs stay on
+          # EN | SOLAR PRODUCTION. The three lifetime counters are optional in
+          # EN | the model and fall back to the Beem package's entity ids.
+          # FR | Consommation par jour, 7 derniers jours, une barre horizontale
+          # FR | par jour : vert = solaire consomme, marron = reseau EDF.
+          # FR | Remplace les tuiles Jour / Mois / Annee ; les onglets de
+          # FR | periode restent sur PRODUCTION SOLAIRE. Les trois compteurs a
+          # FR | vie sont optionnels dans le modele et retombent sur les ids du
+          # FR | package Beem.
           - type: custom:button-card
-            template: vssp_energy_kpi
-            entity: {{ energy.totals.today }}
-            icon: mdi:chart-bar
-            label: "{{ t('energy.stat.today') }}"
+            template: vssp_energy_daily_bars
+            entity: {{ energy.grid.import_total | default('sensor.grid_import_energy_total') }}
             variables:
-              accent: "#00E5FF"
-
-          - type: custom:button-card
-            template: vssp_energy_kpi
-            entity: {{ energy.totals.month }}
-            icon: mdi:calendar-month
-            label: "{{ t('energy.stat.this_month') }}"
-            variables:
-              accent: "#00E5FF"
-
-          - type: custom:button-card
-            template: vssp_energy_kpi
-            entity: {{ energy.totals.year }}
-            icon: mdi:calendar-star
-            label: "{{ t('energy.stat.this_year') }}"
-            variables:
-              accent: "#00E5FF"
+              solar_entity: {{ energy.solar.total | default('sensor.solar_energy_total') }}
+              export_entity: {{ energy.grid.export_total | default('sensor.grid_export_energy_total') }}
+              days: 7
+              solar_label: "{{ t('energy.chart.solar') }}"
+              grid_label: "{{ t('energy.chart.grid') }}"
+              empty_label: "{{ t('energy.chart.no_data') }}"
 
       # ═══════════════════════════════════════════════════════════════
       # PANNEAU 4 — SCHÉMA DE FONCTIONNEMENT (flux d'énergie)

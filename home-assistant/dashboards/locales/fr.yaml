@@ -230,6 +230,10 @@ energy:
     devices_hint: lancez vssp_energy_sync.py
     circuits: Aucun circuit détecté — lancez vssp_energy_sync.py
     modules: Aucun module de tableau — le matériel DIN apparaît ici une fois câblé
+  chart:
+    solar: Solaire
+    grid: Réseau EDF
+    no_data: Pas encore de statistiques journalières
   tab:
     day: Jour
     month: Mois

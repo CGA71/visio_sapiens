@@ -333,6 +333,10 @@ energy:
     # EN | Not an error: the enclosure is simply empty. DIN hardware
     # EN | shows up on its own once it is wired and paired.
     modules: No panel module yet — DIN hardware appears here once wired
+  chart:
+    solar: Solar
+    grid: Grid
+    no_data: No daily statistics yet
   tab:
     day: Day
     month: Month

@@ -1325,6 +1325,146 @@ vssp_energy_total_row:
       - text-align: right
 
 # ---------------------------------------------------------------------
+# EN | Daily consumption, one horizontal bar per day, newest on top:
+# EN | green = solar the house used itself (production - export), brown =
+# EN | drawn from the grid (import). Read from the recorder's long-term
+# EN | statistics (period: day, type: change) of the three lifetime
+# EN | counters, because no daily meter keeps its past days.
+# EN | Not apexcharts-card: its x axis is always a time axis, and with
+# EN | plotOptions.bar.horizontal it draws an empty plot.
+# EN | The fetch is async and a button-card template is not: the field
+# EN | returns the last result from a page-wide cache, refetches it when
+# EN | older than 5 min, and paints its own shadow root when the answer
+# EN | lands. Today only holds the hours already compiled.
+# FR | Consommation par jour, une barre horizontale par jour, le plus
+# FR | recent en haut : vert = solaire consomme par la maison (production
+# FR | - export), marron = soutire au reseau (import). Lu dans les
+# FR | statistiques longue duree du recorder (period: day, type: change)
+# FR | des trois compteurs a vie, car aucun compteur journalier ne garde
+# FR | ses jours passes.
+# FR | Pas apexcharts-card : son axe x est toujours temporel, et avec
+# FR | plotOptions.bar.horizontal il dessine un graphe vide.
+# FR | La lecture est asynchrone, un template button-card ne l'est pas :
+# FR | le champ rend le dernier resultat d'un cache de page, le relit
+# FR | au-dela de 5 min, et repeint sa propre shadow root a la reponse.
+# FR | Aujourd'hui ne compte que les heures deja compilees.
+# EN |   template: vssp_energy_daily_bars
+# EN |   entity: sensor.grid_import_energy_total
+# EN |   variables:
+# EN |     solar_entity: sensor.solar_energy_total
+# EN |     export_entity: sensor.grid_export_energy_total
+# EN |     days: 7
+# ---------------------------------------------------------------------
+vssp_energy_daily_bars:
+  show_icon: false
+  show_name: false
+  show_state: false
+  show_label: false
+  tap_action:
+    action: none
+  variables:
+    solar_entity: sensor.solar_energy_total
+    export_entity: sensor.grid_export_energy_total
+    days: 7
+    solar_label: Solar
+    grid_label: Grid
+    empty_label: No data yet
+    solar_color: "#43D17A"
+    grid_color: "#A0643C"
+  custom_fields:
+    chart: >
+      [[[
+        const V = variables;
+        const LOCALE = (hass && hass.locale && hass.locale.language) || 'en-US';
+        const DAYS = Math.max(1, Number(V.days) || 7);
+        const ids = [entity ? entity.entity_id : '', V.solar_entity, V.export_entity];
+        const key = ids.join('|') + '|' + DAYS;
+        const store = (window.__vsspDailyBars = window.__vsspDailyBars || {});
+        const fmt = (n) => n.toLocaleString(LOCALE, { maximumFractionDigits: n < 10 ? 1 : 0 });
+        const draw = (rows) => {
+          const max = Math.max(0.001, ...rows.map(r => r.solar + r.grid));
+          const any = rows.some(r => r.solar + r.grid > 0);
+          const dot = (c, t) =>
+            '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px">' +
+              '<span style="width:10px;height:10px;border-radius:3px;background:' + c + '"></span>' + t + '</span>';
+          let html =
+            '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));margin:2px 0 10px">' +
+              dot(V.solar_color, V.solar_label) + dot(V.grid_color, V.grid_label) + '</div>';
+          if (!any)
+            return html + '<div style="color:#56707E;font-size:calc(12px * var(--vssp-scale-label, 1));padding:12px 0">' + V.empty_label + '</div>';
+          rows.forEach(r => {
+            const tot = r.solar + r.grid;
+            const ws = (r.solar / max * 100).toFixed(2), wg = (r.grid / max * 100).toFixed(2);
+            const day = r.date.toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit' });
+            html +=
+              '<div title="' + V.solar_label + ' ' + fmt(r.solar) + ' kWh · ' + V.grid_label + ' ' + fmt(r.grid) + ' kWh"' +
+                ' style="display:grid;grid-template-columns:52px 1fr 58px;column-gap:8px;align-items:center;margin:0 0 7px">' +
+                '<span style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap">' + day + '</span>' +
+                '<span style="display:flex;height:14px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,0.05)">' +
+                  '<span style="width:' + ws + '%;background:' + V.solar_color + '"></span>' +
+                  '<span style="width:' + wg + '%;background:' + V.grid_color + '"></span>' +
+                '</span>' +
+                '<span style="color:#B8E8F5;font-size:calc(12px * var(--vssp-scale-value, 1));font-weight:600;text-align:right;white-space:nowrap">' +
+                  fmt(tot) + '<span style="color:#56707E;font-weight:400;font-size:calc(10px * var(--vssp-scale-label, 1))"> kWh</span></span>' +
+              '</div>';
+          });
+          return html;
+        };
+        const paint = () => {
+          const el = this.shadowRoot && this.shadowRoot.querySelector('.vssp-daily-bars');
+          const s = store[key];
+          if (el && s && s.rows) el.innerHTML = draw(s.rows);
+        };
+        const s = store[key];
+        if (hass && (!s || (!s.busy && Date.now() - s.at > 300000))) {
+          store[key] = Object.assign(s || {}, { busy: true, at: Date.now() });
+          const end = new Date(); end.setHours(0, 0, 0, 0); end.setDate(end.getDate() + 1);
+          const start = new Date(end); start.setDate(start.getDate() - DAYS);
+          hass.callWS({
+            type: 'recorder/statistics_during_period',
+            start_time: start.toISOString(), end_time: end.toISOString(),
+            statistic_ids: ids, period: 'day', types: ['change'],
+          }).then((res) => {
+            const byDay = (id) => {
+              const m = {};
+              (res[id] || []).forEach(x => { m[new Date(x.start).setHours(0, 0, 0, 0)] = Number(x.change) || 0; });
+              return m;
+            };
+            const imp = byDay(ids[0]), sol = byDay(ids[1]), exp = byDay(ids[2]);
+            const rows = [];
+            for (let d = new Date(end.getTime()); rows.length < DAYS;) {
+              d.setDate(d.getDate() - 1);
+              const t = d.getTime();
+              rows.push({
+                date: new Date(t),
+                grid: Math.max(0, imp[t] || 0),
+                solar: Math.max(0, (sol[t] || 0) - (exp[t] || 0)),
+              });
+            }
+            store[key] = { rows: rows, at: Date.now(), busy: false };
+            paint();
+          }).catch(() => { store[key].busy = false; });
+        }
+        return '<div class="vssp-daily-bars">' + (s && s.rows ? draw(s.rows) :
+               '<div style="color:#56707E;font-size:calc(12px * var(--vssp-scale-label, 1));padding:12px 0">…</div>') + '</div>';
+      ]]]
+  styles:
+    grid:
+      - grid-template-areas: '"chart"'
+    card:
+      - background: transparent
+      - box-shadow: none
+      - border: none
+      - border-radius: 0
+      - padding: 4px 0 0 0
+      - cursor: default
+    custom_fields:
+      chart:
+        - display: block
+        - width: 100%
+        - text-align: left
+
+# ---------------------------------------------------------------------
 # EN | Breaker-panel circuit card (Shelly).
 # FR | Carte circuit du tableau electrique (Shelly).
 # EN | Row 1: icon + name | Row 2: icon + model | Row 3: rating + toggle
