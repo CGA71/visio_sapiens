@@ -205,12 +205,83 @@ views:
                     variables:
                       accent: "#00FFC3"
                       size: "20px"
+                  # EN | Solar panel drawn in SVG, in the theme's neon colours,
+                  # EN | lit by the live production: cells brighten and glow
+                  # EN | with kW / peak_kw, the sun fades in, and beams and a
+                  # EN | wave across the cells run while it produces (> 1 % of
+                  # EN | peak, so the inverter's standby draw stays dark).
+                  # EN | Replaces a bare mdi:solar-power-variant icon.
+                  # FR | Panneau solaire dessine en SVG, aux couleurs neon du
+                  # FR | theme, eclaire par la production en direct : les
+                  # FR | cellules s'allument et brillent selon kW / peak_kw, le
+                  # FR | soleil apparait, rayons et vague sur les cellules
+                  # FR | tournent tant qu'il produit (> 1 % de la crete, pour
+                  # FR | que la veille de l'onduleur reste eteinte). Remplace
+                  # FR | une simple icone mdi:solar-power-variant.
                   - type: custom:button-card
+                    entity: {{ energy.solar.power }}
                     show_name: false
                     show_state: false
-                    show_icon: true
-                    icon: mdi:solar-power-variant
+                    show_icon: false
+                    custom_fields:
+                      panel: |
+                        [[[
+                          const MAX = {{ energy.solar.peak_kw | default(10) }};
+                          const n = entity ? Number(entity.state) : NaN;
+                          const frac = isNaN(n) ? 0 : Math.max(0, Math.min(n / MAX, 1));
+                          const on = frac > 0.01;
+                          // EN | Perceived brightness: a weak winter output still shows.
+                          // FR | Luminosite percue : une faible production d'hiver se voit.
+                          const lum = on ? 0.35 + 0.65 * Math.sqrt(frac) : 0;
+                          const TL = [24, 40], TR = [100, 40], BR = [112, 80], BL = [8, 80];
+                          const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                          const P = (u, v) => lerp(lerp(TL, TR, u), lerp(BL, BR, u), v);
+                          const COLS = 4, ROWS = 3, G = 0.018;
+                          let cells = '';
+                          for (let j = 0; j < ROWS; j++) {
+                            for (let i = 0; i < COLS; i++) {
+                              const u0 = i / COLS + G, u1 = (i + 1) / COLS - G, v0 = j / ROWS + G * 1.6, v1 = (j + 1) / ROWS - G * 1.6;
+                              const pts = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)].map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+                              cells += '<polygon points="' + pts + '" fill="#0B2433" stroke="rgba(0,229,255,0.35)" stroke-width="0.5"/>';
+                              if (on)
+                                cells += '<polygon class="vp-cell" points="' + pts + '" fill="#00FFC3" style="opacity:' + (lum * 0.7).toFixed(2) +
+                                         ';animation-delay:' + ((i + j) * 0.18).toFixed(2) + 's"/>';
+                            }
+                          }
+                          const frame = [TL, TR, BR, BL].map(p => p.join(',')).join(' ');
+                          const sunOp = (0.25 + 0.75 * lum).toFixed(2);
+                          let rays = '';
+                          for (let k = 0; k < 8; k++) {
+                            const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+                            rays += '<line x1="' + (100 + c * 9.5).toFixed(1) + '" y1="' + (14 + s * 9.5).toFixed(1) +
+                                    '" x2="' + (100 + c * 13).toFixed(1) + '" y2="' + (14 + s * 13).toFixed(1) + '"/>';
+                          }
+                          const beams = on
+                            ? '<g stroke="#FFD700" stroke-width="0.9" stroke-dasharray="2 4" class="vp-beam" style="opacity:' + (0.3 + 0.6 * lum).toFixed(2) + '">' +
+                                '<line x1="92" y1="20" x2="70" y2="42"/><line x1="96" y1="23" x2="84" y2="44"/><line x1="88" y1="17" x2="54" y2="40"/></g>'
+                            : '';
+                          return '<svg viewBox="0 0 120 104" style="width:100%;max-width:150px;display:block;margin:0 auto;overflow:visible;">' +
+                              '<style>' +
+                                '.vp-cell{animation:vpWave 2.8s ease-in-out infinite;}' +
+                                '@keyframes vpWave{0%,100%{filter:brightness(1);}50%{filter:brightness(1.6);}}' +
+                                '.vp-beam{animation:vpBeam 1.2s linear infinite;}' +
+                                '@keyframes vpBeam{to{stroke-dashoffset:-12;}}' +
+                              '</style>' +
+                              '<g style="opacity:' + sunOp + ';filter:drop-shadow(0 0 ' + (2 + 6 * lum).toFixed(1) + 'px rgba(255,215,0,0.8));">' +
+                                '<circle cx="100" cy="14" r="7" fill="#FFD700"/>' +
+                                '<g stroke="#FFD700" stroke-width="1.6" stroke-linecap="round">' + rays + '</g>' +
+                              '</g>' +
+                              beams +
+                              '<g style="filter:drop-shadow(0 0 ' + (on ? (3 + 9 * lum).toFixed(1) : 2) + 'px ' + (on ? 'rgba(0,255,195,0.55)' : 'rgba(0,229,255,0.2)') + ');">' +
+                                '<polygon points="' + frame + '" fill="#06141D" stroke="' + (on ? '#00FFC3' : 'rgba(0,229,255,0.55)') + '" stroke-width="1.4" stroke-linejoin="round"/>' +
+                                cells +
+                              '</g>' +
+                              '<path d="M56 80 L54 94 M64 80 L66 94 M44 95 L76 95" stroke="rgba(0,229,255,0.45)" stroke-width="2" stroke-linecap="round" fill="none"/>' +
+                            '</svg>';
+                        ]]]
                     styles:
+                      grid:
+                        - grid-template-areas: '"panel"'
                       card:
                         - background: transparent
                         - box-shadow: none
@@ -218,10 +289,9 @@ views:
                         - padding: 10px 0
                         - cursor: default
                         - pointer-events: none
-                      icon:
-                        - color: "#FFD700"
-                        - "--mdc-icon-size": 82px
-                        - filter: drop-shadow(0 0 18px rgba(255,215,0,.45))
+                      custom_fields:
+                        panel:
+                          - width: 100%
 
               # ── Jauge de production instantanée ────────────────────
               - type: vertical-stack
