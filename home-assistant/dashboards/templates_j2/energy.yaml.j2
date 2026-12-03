@@ -664,12 +664,12 @@ views:
             template: vssp_section_title
             name: "{{ t('energy.panel.total_consumption') }}"
 
-          # EN | Daily consumption, last 7 days, one horizontal bar per day:
+          # EN | Daily consumption, last 5 days, two horizontal bars per day:
           # EN | green = solar used by the house, brown = drawn from the grid.
           # EN | Replaces the Day / Month / Year tiles; the period tabs stay on
           # EN | SOLAR PRODUCTION. The three lifetime counters are optional in
           # EN | the model and fall back to the Beem package's entity ids.
-          # FR | Consommation par jour, 7 derniers jours, une barre horizontale
+          # FR | Consommation par jour, 5 derniers jours, deux barres horizontales
           # FR | par jour : vert = solaire consomme, marron = reseau EDF.
           # FR | Remplace les tuiles Jour / Mois / Annee ; les onglets de
           # FR | periode restent sur PRODUCTION SOLAIRE. Les trois compteurs a
@@ -681,7 +681,7 @@ views:
             variables:
               solar_entity: {{ energy.solar.total | default('sensor.solar_energy_total') }}
               export_entity: {{ energy.grid.export_total | default('sensor.grid_export_energy_total') }}
-              days: 7
+              days: 5
               solar_label: "{{ t('energy.chart.solar') }}"
               grid_label: "{{ t('energy.chart.grid') }}"
               empty_label: "{{ t('energy.chart.no_data') }}"

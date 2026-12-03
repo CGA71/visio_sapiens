@@ -1325,7 +1325,7 @@ vssp_energy_total_row:
       - text-align: right
 
 # ---------------------------------------------------------------------
-# EN | Daily consumption, one horizontal bar per day, newest on top:
+# EN | Daily consumption, two horizontal bars per day, oldest on top:
 # EN | green = solar the house used itself (production - export), brown =
 # EN | drawn from the grid (import). Read from the recorder's long-term
 # EN | statistics (period: day, type: change) of the three lifetime
@@ -1336,8 +1336,8 @@ vssp_energy_total_row:
 # EN | returns the last result from a page-wide cache, refetches it when
 # EN | older than 5 min, and paints its own shadow root when the answer
 # EN | lands. Today only holds the hours already compiled.
-# FR | Consommation par jour, une barre horizontale par jour, le plus
-# FR | recent en haut : vert = solaire consomme par la maison (production
+# FR | Consommation par jour, deux barres horizontales par jour, le
+# FR | plus ancien en haut : vert = solaire consomme par la maison (production
 # FR | - export), marron = soutire au reseau (import). Lu dans les
 # FR | statistiques longue duree du recorder (period: day, type: change)
 # FR | des trois compteurs a vie, car aucun compteur journalier ne garde
@@ -1353,7 +1353,7 @@ vssp_energy_total_row:
 # EN |   variables:
 # EN |     solar_entity: sensor.solar_energy_total
 # EN |     export_entity: sensor.grid_export_energy_total
-# EN |     days: 7
+# EN |     days: 5
 # ---------------------------------------------------------------------
 vssp_energy_daily_bars:
   show_icon: false
@@ -1365,7 +1365,7 @@ vssp_energy_daily_bars:
   variables:
     solar_entity: sensor.solar_energy_total
     export_entity: sensor.grid_export_energy_total
-    days: 7
+    days: 5
     solar_label: Solar
     grid_label: Grid
     empty_label: No data yet
@@ -1376,13 +1376,13 @@ vssp_energy_daily_bars:
       [[[
         const V = variables;
         const LOCALE = (hass && hass.locale && hass.locale.language) || 'en-US';
-        const DAYS = Math.max(1, Number(V.days) || 7);
+        const DAYS = Math.max(1, Number(V.days) || 5);
         const ids = [entity ? entity.entity_id : '', V.solar_entity, V.export_entity];
         const key = ids.join('|') + '|' + DAYS;
         const store = (window.__vsspDailyBars = window.__vsspDailyBars || {});
         const fmt = (n) => n.toLocaleString(LOCALE, { maximumFractionDigits: n < 10 ? 1 : 0 });
         const draw = (rows) => {
-          const max = Math.max(0.001, ...rows.map(r => r.solar + r.grid));
+          const max = Math.max(0.001, ...rows.map(r => Math.max(r.solar, r.grid)));
           const any = rows.some(r => r.solar + r.grid > 0);
           const dot = (c, t) =>
             '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px">' +
@@ -1392,28 +1392,29 @@ vssp_energy_daily_bars:
               dot(V.solar_color, V.solar_label) + dot(V.grid_color, V.grid_label) + '</div>';
           if (!any)
             return html + '<div style="color:#56707E;font-size:calc(12px * var(--vssp-scale-label, 1));padding:12px 0">' + V.empty_label + '</div>';
+          // EN | One bar per source under the day, each with its own value,
+          // EN | on one scale (the biggest single bar of the period). The
+          // EN | day name sits above its pair, not to its left: on the iPad
+          // EN | the panel is ~136px wide.
+          // FR | Une barre par source sous le jour, chacune avec sa valeur,
+          // FR | sur une seule echelle (la plus grande barre de la periode).
+          // FR | Le nom du jour est au-dessus de sa paire, pas a gauche : sur
+          // FR | l'iPad le panneau fait ~136px.
+          const bar = (v, c, t) =>
+            '<div title="' + t + ' ' + fmt(v) + ' kWh" style="display:flex;align-items:center;gap:6px;margin-top:3px">' +
+              '<span style="flex:1;display:block;height:10px">' +
+                '<span style="display:block;height:100%;width:' + (v / max * 100).toFixed(2) + '%;min-width:' + (v > 0 ? 2 : 0) + 'px;border-radius:3px;background:' + c + '"></span>' +
+              '</span>' +
+              '<span style="min-width:36px;text-align:right;color:' + c + ';font-size:calc(11px * var(--vssp-scale-value, 1));font-weight:600;white-space:nowrap">' +
+                fmt(v) + '<span style="color:#56707E;font-weight:400;font-size:calc(9px * var(--vssp-scale-label, 1))"> kWh</span></span>' +
+            '</div>';
           rows.forEach(r => {
-            const tot = r.solar + r.grid;
-            const ws = (r.solar / max * 100).toFixed(2), wg = (r.grid / max * 100).toFixed(2);
-            const day = r.date.toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit' });
-            // EN | Two lines per day - day and total above, the bar on the
-            // EN | full width below: on the iPad the panel is ~136px wide,
-            // EN | and a label | bar | value row left the bar 10px.
-            // FR | Deux lignes par jour - jour et total au-dessus, la barre
-            // FR | sur toute la largeur dessous : sur l'iPad le panneau fait
-            // FR | ~136px, et une ligne jour | barre | valeur laissait 10px.
+            const day = r.date.toLocaleDateString(LOCALE, { weekday: 'long' });
             html +=
-              '<div title="' + V.solar_label + ' ' + fmt(r.solar) + ' kWh · ' + V.grid_label + ' ' + fmt(r.grid) + ' kWh"' +
-                ' style="margin:0 0 8px">' +
-                '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px">' +
-                  '<span style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap">' + day + '</span>' +
-                  '<span style="color:#B8E8F5;font-size:calc(12px * var(--vssp-scale-value, 1));font-weight:600;white-space:nowrap">' +
-                    fmt(tot) + '<span style="color:#56707E;font-weight:400;font-size:calc(10px * var(--vssp-scale-label, 1))"> kWh</span></span>' +
-                '</div>' +
-                '<div style="display:flex;height:10px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,0.05)">' +
-                  '<span style="width:' + ws + '%;background:' + V.solar_color + '"></span>' +
-                  '<span style="width:' + wg + '%;background:' + V.grid_color + '"></span>' +
-                '</div>' +
+              '<div style="margin:0 0 9px">' +
+                '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap;text-transform:capitalize">' + day + '</div>' +
+                bar(r.solar, V.solar_color, V.solar_label) +
+                bar(r.grid, V.grid_color, V.grid_label) +
               '</div>';
           });
           return html;
@@ -1449,6 +1450,7 @@ vssp_energy_daily_bars:
                 solar: Math.max(0, (sol[t] || 0) - (exp[t] || 0)),
               });
             }
+            rows.reverse();
             store[key] = { rows: rows, at: Date.now(), busy: false };
             paint();
           }).catch(() => { store[key].busy = false; });
