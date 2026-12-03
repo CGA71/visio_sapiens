@@ -183,203 +183,199 @@ views:
               backdrop-filter: blur(12px);
               box-shadow: 0 0 18px rgba(0, 229, 255, 0.15);
               padding: 16px 18px;
-              overflow: hidden;
+              /* EN | Scrolls if the content still outgrows the frame.
+                 FR | Defile si le contenu depasse encore le cadre. */
+              overflow-x: hidden;
+              overflow-y: auto;
+              scrollbar-width: thin;
+              scrollbar-color: rgba(0, 229, 255, 0.35) rgba(0, 229, 255, 0.06);
             }
         cards:
           - type: custom:button-card
             template: vssp_section_title
             name: "{{ t('energy.panel.solar_production') }}"
 
-          # ── Haut : capacité + illustration | jauge + cumuls ─────────
+          # EN | Top: panel drawing | gauge, then the three totals on one
+          # EN | line. Was two stacked columns 216px tall, which pushed the
+          # EN | production chart ~150px below the frame. The annual capacity
+          # EN | tile is gone from here: the footer already shows it, next to
+          # EN | the % of target.
+          # FR | Haut : dessin du panneau | jauge, puis les trois cumuls sur
+          # FR | une ligne. C'etaient deux colonnes empilees de 216px, qui
+          # FR | poussaient la courbe de production ~150px sous le cadre. La
+          # FR | tuile capacite annuelle quitte cet endroit : le pied du
+          # FR | panneau l'affiche deja, a cote du % de l'objectif.
           - type: horizontal-stack
             cards:
-              - type: vertical-stack
-                card_mod:
-                  style: |
-                    :host { flex: 1 1 0; }
-                cards:
-                  - type: custom:button-card
-                    template: vssp_energy_stat
-                    entity: {{ energy.solar.capacity_helper }}
-                    label: "{{ t('energy.stat.annual_capacity') }}"
-                    variables:
-                      accent: "#00FFC3"
-                      size: "20px"
-                  # EN | Solar panel drawn in SVG, in the theme's neon colours,
-                  # EN | lit by the live production: cells brighten and glow
-                  # EN | with kW / peak_kw, the sun fades in, and beams and a
-                  # EN | wave across the cells run while it produces (> 1 % of
-                  # EN | peak, so the inverter's standby draw stays dark).
-                  # EN | Replaces a bare mdi:solar-power-variant icon.
-                  # FR | Panneau solaire dessine en SVG, aux couleurs neon du
-                  # FR | theme, eclaire par la production en direct : les
-                  # FR | cellules s'allument et brillent selon kW / peak_kw, le
-                  # FR | soleil apparait, rayons et vague sur les cellules
-                  # FR | tournent tant qu'il produit (> 1 % de la crete, pour
-                  # FR | que la veille de l'onduleur reste eteinte). Remplace
-                  # FR | une simple icone mdi:solar-power-variant.
-                  - type: custom:button-card
-                    entity: {{ energy.solar.power }}
-                    show_name: false
-                    show_state: false
-                    show_icon: false
-                    custom_fields:
-                      panel: |
-                        [[[
-                          const MAX = {{ energy.solar.peak_kw | default(10) }};
-                          const n = entity ? Number(entity.state) : NaN;
-                          const frac = isNaN(n) ? 0 : Math.max(0, Math.min(n / MAX, 1));
-                          const on = frac > 0.01;
-                          // EN | Perceived brightness: a weak winter output still shows.
-                          // FR | Luminosite percue : une faible production d'hiver se voit.
-                          const lum = on ? 0.35 + 0.65 * Math.sqrt(frac) : 0;
-                          const TL = [24, 40], TR = [100, 40], BR = [112, 80], BL = [8, 80];
-                          const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-                          const P = (u, v) => lerp(lerp(TL, TR, u), lerp(BL, BR, u), v);
-                          const COLS = 4, ROWS = 3, G = 0.018;
-                          let cells = '';
-                          for (let j = 0; j < ROWS; j++) {
-                            for (let i = 0; i < COLS; i++) {
-                              const u0 = i / COLS + G, u1 = (i + 1) / COLS - G, v0 = j / ROWS + G * 1.6, v1 = (j + 1) / ROWS - G * 1.6;
-                              const pts = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)].map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
-                              cells += '<polygon points="' + pts + '" fill="#0B2433" stroke="rgba(0,229,255,0.35)" stroke-width="0.5"/>';
-                              if (on)
-                                cells += '<polygon class="vp-cell" points="' + pts + '" fill="#00FFC3" style="opacity:' + (lum * 0.7).toFixed(2) +
-                                         ';animation-delay:' + ((i + j) * 0.18).toFixed(2) + 's"/>';
-                            }
-                          }
-                          const frame = [TL, TR, BR, BL].map(p => p.join(',')).join(' ');
-                          const sunOp = (0.25 + 0.75 * lum).toFixed(2);
-                          let rays = '';
-                          for (let k = 0; k < 8; k++) {
-                            const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
-                            rays += '<line x1="' + (100 + c * 9.5).toFixed(1) + '" y1="' + (14 + s * 9.5).toFixed(1) +
-                                    '" x2="' + (100 + c * 13).toFixed(1) + '" y2="' + (14 + s * 13).toFixed(1) + '"/>';
-                          }
-                          const beams = on
-                            ? '<g stroke="#FFD700" stroke-width="0.9" stroke-dasharray="2 4" class="vp-beam" style="opacity:' + (0.3 + 0.6 * lum).toFixed(2) + '">' +
-                                '<line x1="92" y1="20" x2="70" y2="42"/><line x1="96" y1="23" x2="84" y2="44"/><line x1="88" y1="17" x2="54" y2="40"/></g>'
-                            : '';
-                          return '<svg viewBox="0 0 120 104" style="width:100%;max-width:150px;display:block;margin:0 auto;overflow:visible;">' +
-                              '<style>' +
-                                '.vp-cell{animation:vpWave 2.8s ease-in-out infinite;}' +
-                                '@keyframes vpWave{0%,100%{filter:brightness(1);}50%{filter:brightness(1.6);}}' +
-                                '.vp-beam{animation:vpBeam 1.2s linear infinite;}' +
-                                '@keyframes vpBeam{to{stroke-dashoffset:-12;}}' +
-                              '</style>' +
-                              '<g style="opacity:' + sunOp + ';filter:drop-shadow(0 0 ' + (2 + 6 * lum).toFixed(1) + 'px rgba(255,215,0,0.8));">' +
-                                '<circle cx="100" cy="14" r="7" fill="#FFD700"/>' +
-                                '<g stroke="#FFD700" stroke-width="1.6" stroke-linecap="round">' + rays + '</g>' +
-                              '</g>' +
-                              beams +
-                              '<g style="filter:drop-shadow(0 0 ' + (on ? (3 + 9 * lum).toFixed(1) : 2) + 'px ' + (on ? 'rgba(0,255,195,0.55)' : 'rgba(0,229,255,0.2)') + ');">' +
-                                '<polygon points="' + frame + '" fill="#06141D" stroke="' + (on ? '#00FFC3' : 'rgba(0,229,255,0.55)') + '" stroke-width="1.4" stroke-linejoin="round"/>' +
-                                cells +
-                              '</g>' +
-                              '<path d="M56 80 L54 94 M64 80 L66 94 M44 95 L76 95" stroke="rgba(0,229,255,0.45)" stroke-width="2" stroke-linecap="round" fill="none"/>' +
-                            '</svg>';
-                        ]]]
-                    styles:
-                      grid:
-                        - grid-template-areas: '"panel"'
-                      card:
-                        - background: transparent
-                        - box-shadow: none
-                        - border: none
-                        - padding: 10px 0
-                        - cursor: default
-                        - pointer-events: none
-                      custom_fields:
-                        panel:
-                          - width: 100%
+              # EN | Solar panel drawn in SVG, in the theme's neon colours,
+              # EN | lit by the live production: cells brighten and glow
+              # EN | with kW / peak_kw, the sun fades in, and beams and a
+              # EN | wave across the cells run while it produces (> 1 % of
+              # EN | peak, so the inverter's standby draw stays dark).
+              # EN | Replaces a bare mdi:solar-power-variant icon.
+              # FR | Panneau solaire dessine en SVG, aux couleurs neon du
+              # FR | theme, eclaire par la production en direct : les
+              # FR | cellules s'allument et brillent selon kW / peak_kw, le
+              # FR | soleil apparait, rayons et vague sur les cellules
+              # FR | tournent tant qu'il produit (> 1 % de la crete, pour
+              # FR | que la veille de l'onduleur reste eteinte). Remplace
+              # FR | une simple icone mdi:solar-power-variant.
+              - type: custom:button-card
+                entity: {{ energy.solar.power }}
+                show_name: false
+                show_state: false
+                show_icon: false
+                custom_fields:
+                  panel: |
+                    [[[
+                      const MAX = {{ energy.solar.peak_kw | default(10) }};
+                      const n = entity ? Number(entity.state) : NaN;
+                      const frac = isNaN(n) ? 0 : Math.max(0, Math.min(n / MAX, 1));
+                      const on = frac > 0.01;
+                      // EN | Perceived brightness: a weak winter output still shows.
+                      // FR | Luminosite percue : une faible production d'hiver se voit.
+                      const lum = on ? 0.35 + 0.65 * Math.sqrt(frac) : 0;
+                      const TL = [24, 40], TR = [100, 40], BR = [112, 80], BL = [8, 80];
+                      const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                      const P = (u, v) => lerp(lerp(TL, TR, u), lerp(BL, BR, u), v);
+                      const COLS = 4, ROWS = 3, G = 0.018;
+                      let cells = '';
+                      for (let j = 0; j < ROWS; j++) {
+                        for (let i = 0; i < COLS; i++) {
+                          const u0 = i / COLS + G, u1 = (i + 1) / COLS - G, v0 = j / ROWS + G * 1.6, v1 = (j + 1) / ROWS - G * 1.6;
+                          const pts = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)].map(p => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ');
+                          cells += '<polygon points="' + pts + '" fill="#0B2433" stroke="rgba(0,229,255,0.35)" stroke-width="0.5"/>';
+                          if (on)
+                            cells += '<polygon class="vp-cell" points="' + pts + '" fill="#00FFC3" style="opacity:' + (lum * 0.7).toFixed(2) +
+                                     ';animation-delay:' + ((i + j) * 0.18).toFixed(2) + 's"/>';
+                        }
+                      }
+                      const frame = [TL, TR, BR, BL].map(p => p.join(',')).join(' ');
+                      const sunOp = (0.25 + 0.75 * lum).toFixed(2);
+                      let rays = '';
+                      for (let k = 0; k < 8; k++) {
+                        const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+                        rays += '<line x1="' + (100 + c * 9.5).toFixed(1) + '" y1="' + (14 + s * 9.5).toFixed(1) +
+                                '" x2="' + (100 + c * 13).toFixed(1) + '" y2="' + (14 + s * 13).toFixed(1) + '"/>';
+                      }
+                      const beams = on
+                        ? '<g stroke="#FFD700" stroke-width="0.9" stroke-dasharray="2 4" class="vp-beam" style="opacity:' + (0.3 + 0.6 * lum).toFixed(2) + '">' +
+                            '<line x1="92" y1="20" x2="70" y2="42"/><line x1="96" y1="23" x2="84" y2="44"/><line x1="88" y1="17" x2="54" y2="40"/></g>'
+                        : '';
+                      return '<svg viewBox="0 0 120 104" style="width:100%;max-width:96px;display:block;margin:0 auto;overflow:visible;">' +
+                          '<style>' +
+                            '.vp-cell{animation:vpWave 2.8s ease-in-out infinite;}' +
+                            '@keyframes vpWave{0%,100%{filter:brightness(1);}50%{filter:brightness(1.6);}}' +
+                            '.vp-beam{animation:vpBeam 1.2s linear infinite;}' +
+                            '@keyframes vpBeam{to{stroke-dashoffset:-12;}}' +
+                          '</style>' +
+                          '<g style="opacity:' + sunOp + ';filter:drop-shadow(0 0 ' + (2 + 6 * lum).toFixed(1) + 'px rgba(255,215,0,0.8));">' +
+                            '<circle cx="100" cy="14" r="7" fill="#FFD700"/>' +
+                            '<g stroke="#FFD700" stroke-width="1.6" stroke-linecap="round">' + rays + '</g>' +
+                          '</g>' +
+                          beams +
+                          '<g style="filter:drop-shadow(0 0 ' + (on ? (3 + 9 * lum).toFixed(1) : 2) + 'px ' + (on ? 'rgba(0,255,195,0.55)' : 'rgba(0,229,255,0.2)') + ');">' +
+                            '<polygon points="' + frame + '" fill="#06141D" stroke="' + (on ? '#00FFC3' : 'rgba(0,229,255,0.55)') + '" stroke-width="1.4" stroke-linejoin="round"/>' +
+                            cells +
+                          '</g>' +
+                          '<path d="M56 80 L54 94 M64 80 L66 94 M44 95 L76 95" stroke="rgba(0,229,255,0.45)" stroke-width="2" stroke-linecap="round" fill="none"/>' +
+                        '</svg>';
+                    ]]]
+                styles:
+                  grid:
+                    - grid-template-areas: '"panel"'
+                  card:
+                    - background: transparent
+                    - box-shadow: none
+                    - border: none
+                    - padding: 0
+                    - cursor: default
+                    - pointer-events: none
+                  custom_fields:
+                    panel:
+                      - width: 100%
 
-              # ── Jauge de production instantanée ────────────────────
-              - type: vertical-stack
-                card_mod:
-                  style: |
-                    :host { flex: 1 1 0; }
-                cards:
-                  # EN | Drawn as an SVG arc, not an apexcharts radialBar: the
-                  # EN | radialBar rendered at its 300px fallback inside a 142px
-                  # EN | column (cut off on the right) and only printed a bare
-                  # EN | percentage ("18") with no unit, title or scale.
-                  # EN | Scale: energy.solar.peak_kw in the house model, 10 kW
-                  # EN | when it is not set.
-                  # FR | Dessinee en arc SVG, pas en radialBar apexcharts : le
-                  # FR | radialBar se rendait a sa largeur de repli de 300px dans
-                  # FR | une colonne de 142px (coupe a droite) et n'affichait
-                  # FR | qu'un pourcentage nu (« 18 ») sans unite, titre ni
-                  # FR | echelle. Echelle : energy.solar.peak_kw du modele,
-                  # FR | 10 kW s'il n'est pas renseigne.
-                  - type: custom:button-card
-                    entity: {{ energy.solar.power }}
-                    show_icon: false
-                    show_name: false
-                    show_state: false
-                    custom_fields:
-                      gauge: |
-                        [[[
-                          const LOCALE = '{{ locale_tag }}';
-                          const MAX = {{ energy.solar.peak_kw | default(10) }};
-                          const n = entity ? Number(entity.state) : NaN;
-                          const kw = isNaN(n) ? null : n;
-                          const fmt = (v, d) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
-                          // EN | 220-degree arc, open at the bottom, like the old one.
-                          // FR | Arc de 220 degres, ouvert en bas, comme l'ancien.
-                          const R = 50, CX = 60, CY = 58, A0 = -200, SWEEP = 220;
-                          const pt = (deg) => { const r = deg * Math.PI / 180; return [(CX + R * Math.cos(r)).toFixed(2), (CY + R * Math.sin(r)).toFixed(2)]; };
-                          const arc = (frac) => {
-                            const a1 = A0 + SWEEP * frac, p0 = pt(A0), p1 = pt(a1);
-                            return 'M' + p0[0] + ' ' + p0[1] + ' A' + R + ' ' + R + ' 0 ' + (SWEEP * frac > 180 ? 1 : 0) + ' 1 ' + p1[0] + ' ' + p1[1];
-                          };
-                          const frac = kw === null ? 0 : Math.max(0, Math.min(kw / MAX, 1));
-                          const lo = pt(A0), hi = pt(A0 + SWEEP);
-                          return '<svg viewBox="0 0 120 104" style="width:100%;max-width:150px;display:block;margin:0 auto;overflow:visible;">' +
-                              '<path d="' + arc(1) + '" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="9" stroke-linecap="round"/>' +
-                              (frac > 0.002 ? '<path d="' + arc(frac) + '" fill="none" stroke="#00FFC3" stroke-width="9" stroke-linecap="round" style="filter:drop-shadow(0 0 4px #00FFC380);"/>' : '') +
-                              '<text x="60" y="48" text-anchor="middle" fill="#8FB6C9" style="font-size:8px;">{{ t("energy.flow.current_production") | js }}</text>' +
-                              '<text x="60" y="66" text-anchor="middle" fill="#FFFFFF" style="font-size:17px;font-weight:700;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' +
-                                (kw === null ? '—' : fmt(kw, 2)) + '</text>' +
-                              '<text x="60" y="78" text-anchor="middle" fill="#00FFC3" style="font-size:8px;font-weight:600;">kW</text>' +
-                              '<text x="' + lo[0] + '" y="' + (Number(lo[1]) + 14) + '" text-anchor="middle" fill="#56707E" style="font-size:8px;">0</text>' +
-                              '<text x="' + hi[0] + '" y="' + (Number(hi[1]) + 14) + '" text-anchor="middle" fill="#56707E" style="font-size:8px;">' + fmt(MAX, 0) + ' kW</text>' +
-                            '</svg>';
-                        ]]]
-                    styles:
-                      grid:
-                        - grid-template-areas: '"gauge"'
-                      card:
-                        - background: transparent
-                        - box-shadow: none
-                        - border: none
-                        - padding: 4px 0
-                        - cursor: default
-                        - pointer-events: none
+              # EN | Drawn as an SVG arc, not an apexcharts radialBar: the
+              # EN | radialBar rendered at its 300px fallback inside a 142px
+              # EN | column (cut off on the right) and only printed a bare
+              # EN | percentage ("18") with no unit, title or scale.
+              # EN | Scale: energy.solar.peak_kw in the house model, 10 kW
+              # EN | when it is not set.
+              # FR | Dessinee en arc SVG, pas en radialBar apexcharts : le
+              # FR | radialBar se rendait a sa largeur de repli de 300px dans
+              # FR | une colonne de 142px (coupe a droite) et n'affichait
+              # FR | qu'un pourcentage nu (« 18 ») sans unite, titre ni
+              # FR | echelle. Echelle : energy.solar.peak_kw du modele,
+              # FR | 10 kW s'il n'est pas renseigne.
+              - type: custom:button-card
+                entity: {{ energy.solar.power }}
+                show_icon: false
+                show_name: false
+                show_state: false
+                custom_fields:
+                  gauge: |
+                    [[[
+                      const LOCALE = '{{ locale_tag }}';
+                      const MAX = {{ energy.solar.peak_kw | default(10) }};
+                      const n = entity ? Number(entity.state) : NaN;
+                      const kw = isNaN(n) ? null : n;
+                      const fmt = (v, d) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
+                      // EN | 220-degree arc, open at the bottom, like the old one.
+                      // FR | Arc de 220 degres, ouvert en bas, comme l'ancien.
+                      const R = 50, CX = 60, CY = 58, A0 = -200, SWEEP = 220;
+                      const pt = (deg) => { const r = deg * Math.PI / 180; return [(CX + R * Math.cos(r)).toFixed(2), (CY + R * Math.sin(r)).toFixed(2)]; };
+                      const arc = (frac) => {
+                        const a1 = A0 + SWEEP * frac, p0 = pt(A0), p1 = pt(a1);
+                        return 'M' + p0[0] + ' ' + p0[1] + ' A' + R + ' ' + R + ' 0 ' + (SWEEP * frac > 180 ? 1 : 0) + ' 1 ' + p1[0] + ' ' + p1[1];
+                      };
+                      const frac = kw === null ? 0 : Math.max(0, Math.min(kw / MAX, 1));
+                      const lo = pt(A0), hi = pt(A0 + SWEEP);
+                      return '<svg viewBox="0 0 120 104" style="width:100%;max-width:112px;display:block;margin:0 auto;overflow:visible;">' +
+                          '<path d="' + arc(1) + '" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="9" stroke-linecap="round"/>' +
+                          (frac > 0.002 ? '<path d="' + arc(frac) + '" fill="none" stroke="#00FFC3" stroke-width="9" stroke-linecap="round" style="filter:drop-shadow(0 0 4px #00FFC380);"/>' : '') +
+                          '<text x="60" y="48" text-anchor="middle" fill="#8FB6C9" style="font-size:8px;">{{ t("energy.flow.current_production") | js }}</text>' +
+                          '<text x="60" y="66" text-anchor="middle" fill="#FFFFFF" style="font-size:17px;font-weight:700;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' +
+                            (kw === null ? '—' : fmt(kw, 2)) + '</text>' +
+                          '<text x="60" y="78" text-anchor="middle" fill="#00FFC3" style="font-size:8px;font-weight:600;">kW</text>' +
+                          '<text x="' + lo[0] + '" y="' + (Number(lo[1]) + 14) + '" text-anchor="middle" fill="#56707E" style="font-size:8px;">0</text>' +
+                          '<text x="' + hi[0] + '" y="' + (Number(hi[1]) + 14) + '" text-anchor="middle" fill="#56707E" style="font-size:8px;">' + fmt(MAX, 0) + ' kW</text>' +
+                        '</svg>';
+                    ]]]
+                styles:
+                  grid:
+                    - grid-template-areas: '"gauge"'
+                  card:
+                    - background: transparent
+                    - box-shadow: none
+                    - border: none
+                    - padding: 0
+                    - cursor: default
+                    - pointer-events: none
 
-                  - type: horizontal-stack
-                    cards:
-                      - type: custom:button-card
-                        template: vssp_energy_stat
-                        entity: {{ energy.solar.today }}
-                        label: "{{ t('energy.stat.today') }}"
-                        variables:
-                          accent: "#FFFFFF"
-                          size: "18px"
-                      - type: custom:button-card
-                        template: vssp_energy_stat
-                        entity: {{ energy.solar.month }}
-                        label: "{{ t('energy.stat.this_month') }}"
-                        variables:
-                          accent: "#FFFFFF"
-                          size: "18px"
 
-                  - type: custom:button-card
-                    template: vssp_energy_stat
-                    entity: {{ energy.solar.year }}
-                    label: "{{ t('energy.stat.this_year') }}"
-                    variables:
-                      accent: "#00FFC3"
-                      size: "18px"
+          - type: horizontal-stack
+            cards:
+              - type: custom:button-card
+                template: vssp_energy_stat
+                entity: {{ energy.solar.today }}
+                label: "{{ t('energy.stat.today') }}"
+                variables:
+                  accent: "#FFFFFF"
+                  size: "14px"
+              - type: custom:button-card
+                template: vssp_energy_stat
+                entity: {{ energy.solar.month }}
+                label: "{{ t('energy.stat.this_month') }}"
+                variables:
+                  accent: "#FFFFFF"
+                  size: "14px"
+              - type: custom:button-card
+                template: vssp_energy_stat
+                entity: {{ energy.solar.year }}
+                label: "{{ t('energy.stat.this_year') }}"
+                variables:
+                  accent: "#00FFC3"
+                  size: "14px"
 
           # ── Bas : sous-panneau courbe de production ─────────────────
           - type: vertical-stack
@@ -387,7 +383,7 @@ views:
               style: |
                 :host {
                   display: block;
-                  margin-top: 10px;
+                  margin-top: 6px;
                   background: rgba(0,0,0,.25);
                   border: 1px solid rgba(0, 229, 255, 0.14);
                   border-radius: 16px;
@@ -481,7 +477,7 @@ views:
                              : states['{{ energy.period_helper }}'].state === 'Month' ? '1d' : '30d' }
                   apex_config:
                     chart:
-                      height: 132
+                      height: 104
                     legend:
                       show: true
                       position: top
