@@ -1396,16 +1396,24 @@ vssp_energy_daily_bars:
             const tot = r.solar + r.grid;
             const ws = (r.solar / max * 100).toFixed(2), wg = (r.grid / max * 100).toFixed(2);
             const day = r.date.toLocaleDateString(LOCALE, { weekday: 'short', day: '2-digit' });
+            // EN | Two lines per day - day and total above, the bar on the
+            // EN | full width below: on the iPad the panel is ~136px wide,
+            // EN | and a label | bar | value row left the bar 10px.
+            // FR | Deux lignes par jour - jour et total au-dessus, la barre
+            // FR | sur toute la largeur dessous : sur l'iPad le panneau fait
+            // FR | ~136px, et une ligne jour | barre | valeur laissait 10px.
             html +=
               '<div title="' + V.solar_label + ' ' + fmt(r.solar) + ' kWh · ' + V.grid_label + ' ' + fmt(r.grid) + ' kWh"' +
-                ' style="display:grid;grid-template-columns:52px 1fr 58px;column-gap:8px;align-items:center;margin:0 0 7px">' +
-                '<span style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap">' + day + '</span>' +
-                '<span style="display:flex;height:14px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,0.05)">' +
+                ' style="margin:0 0 8px">' +
+                '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:3px">' +
+                  '<span style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap">' + day + '</span>' +
+                  '<span style="color:#B8E8F5;font-size:calc(12px * var(--vssp-scale-value, 1));font-weight:600;white-space:nowrap">' +
+                    fmt(tot) + '<span style="color:#56707E;font-weight:400;font-size:calc(10px * var(--vssp-scale-label, 1))"> kWh</span></span>' +
+                '</div>' +
+                '<div style="display:flex;height:10px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,0.05)">' +
                   '<span style="width:' + ws + '%;background:' + V.solar_color + '"></span>' +
                   '<span style="width:' + wg + '%;background:' + V.grid_color + '"></span>' +
-                '</span>' +
-                '<span style="color:#B8E8F5;font-size:calc(12px * var(--vssp-scale-value, 1));font-weight:600;text-align:right;white-space:nowrap">' +
-                  fmt(tot) + '<span style="color:#56707E;font-weight:400;font-size:calc(10px * var(--vssp-scale-label, 1))"> kWh</span></span>' +
+                '</div>' +
               '</div>';
           });
           return html;
