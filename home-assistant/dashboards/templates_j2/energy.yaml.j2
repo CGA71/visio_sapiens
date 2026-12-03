@@ -103,7 +103,14 @@ views:
     subview: false
     type: custom:grid-layout
     layout:
-      grid-template-columns: max-content 1fr 1fr 1fr 1fr 1fr
+      # EN | Six equal columns so SOLAR PRODUCTION, PER-DEVICE CONSUMPTION
+      # EN | and TOTAL CONSUMPTION get two each: with five, TOTAL had one
+      # EN | (~136px on the iPad) beside two twice its width.
+      # FR | Six colonnes egales pour que PRODUCTION SOLAIRE, CONSOMMATION
+      # FR | PAR APPAREIL et CONSOMMATION TOTALE en aient deux chacun : avec
+      # FR | cinq, TOTALE n'en avait qu'une (~136px sur l'iPad) a cote de
+      # FR | deux panneaux deux fois plus larges.
+      grid-template-columns: max-content 1fr 1fr 1fr 1fr 1fr 1fr
       # EN | Row 3 (flow / grid) was 236px; with the Beem readings the Grid
       # EN | panel needs ~285px, and both frames spilled onto the board.
       # EN | Row 4 (board) is fixed and scrolls inside its frame.
@@ -113,10 +120,10 @@ views:
       # FR | defile dans son cadre.
       grid-template-rows: auto 418px 300px 380px
       grid-template-areas: |
-        "nav header header header header header"
-        "nav solar solar devices devices total"
-        "nav flow flow flow edf edf"
-        "nav board board board board board"
+        "nav header header header header header header"
+        "nav solar solar devices devices total total"
+        "nav flow flow flow edf edf edf"
+        "nav board board board board board board"
       margin: 12px
       grid-gap: 14px 14px
     cards:
