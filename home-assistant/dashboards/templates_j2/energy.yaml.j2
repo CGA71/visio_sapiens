@@ -111,18 +111,21 @@ views:
       # FR | cinq, TOTALE n'en avait qu'une (~136px sur l'iPad) a cote de
       # FR | deux panneaux deux fois plus larges.
       grid-template-columns: max-content 1fr 1fr 1fr 1fr 1fr 1fr
-      # EN | Row 3 (flow / grid) was 236px; with the Beem readings the Grid
-      # EN | panel needs ~285px, and both frames spilled onto the board.
+      # EN | Row 3 is the flow diagram alone, over the full width, with
+      # EN | the solar production chart inside its frame on the right:
+      # EN | the Grid panel that shared the row is gone. 300px fits the
+      # EN | diagram with the Beem readings under its nodes.
       # EN | Row 4 (board) is fixed and scrolls inside its frame.
-      # FR | La ligne 3 (schema / reseau) faisait 236px ; avec les mesures
-      # FR | Beem le panneau Reseau demande ~285px, et les deux cadres
-      # FR | debordaient sur le tableau. La ligne 4 (tableau) est fixe et
-      # FR | defile dans son cadre.
+      # FR | La ligne 3 est le schema de flux seul, sur toute la largeur,
+      # FR | avec la courbe de production solaire dans son cadre a droite :
+      # FR | le panneau Reseau qui partageait la ligne est supprime. 300px
+      # FR | tiennent le schema avec les mesures Beem sous ses noeuds.
+      # FR | La ligne 4 (tableau) est fixe et defile dans son cadre.
       grid-template-rows: auto 418px 300px 380px
       grid-template-areas: |
         "nav header header header header header header"
         "nav solar solar devices devices total total"
-        "nav flow flow flow edf edf edf"
+        "nav flow flow flow flow flow flow"
         "nav board board board board board board"
       margin: 12px
       grid-gap: 14px 14px
@@ -377,184 +380,159 @@ views:
                   accent: "#00FFC3"
                   size: "14px"
 
-          # ── Bas : sous-panneau courbe de production ─────────────────
-          - type: vertical-stack
-            card_mod:
-              style: |
-                :host {
-                  display: block;
-                  margin-top: 6px;
-                  background: rgba(0,0,0,.25);
-                  border: 1px solid rgba(0, 229, 255, 0.14);
-                  border-radius: 16px;
-                  padding: 12px 14px;
-                }
-            cards:
-              - type: horizontal-stack
-                cards:
-                  - type: custom:button-card
-                    template: vssp_section_title
-                    name: "Production (kWh)"
-                    styles:
-                      name:
-                        - font-size: calc(12px * var(--vssp-scale-title, 1))
-                        - font-family: inherit
-                      card:
-                        - padding: 0
-                    card_mod:
-                      style: |
-                        :host { flex: 1.4 1 0; display: flex; align-items: center; }
-                  # EN | Day / Month / Year tabs (they drive the input_select).
-          # EN | The DISPLAYED label is translated; the STORED value stays
-          # EN | English because the JS below compares it.
-          # FR | Onglets Jour / Mois / Annee (pilotent l'input_select).
-          # FR | Le libelle AFFICHE est traduit ; la valeur STOCKEE reste
-          # FR | en anglais car le JS ci-dessous la compare.
-                  - type: custom:button-card
-                    template: vssp_energy_tab
-                    entity: {{ energy.period_helper }}
-                    name: "{{ t('energy.tab.day') }}"
-                    icon: mdi:weather-sunny
-                    variables:
-                      period: Day
-                    tap_action:
-                      action: call-service
-                      service: input_select.select_option
-                      service_data:
-                        entity_id: {{ energy.period_helper }}
-                        option: Day
-                  - type: custom:button-card
-                    template: vssp_energy_tab
-                    entity: {{ energy.period_helper }}
-                    name: "{{ t('energy.tab.month') }}"
-                    icon: mdi:calendar-month
-                    variables:
-                      period: Month
-                    tap_action:
-                      action: call-service
-                      service: input_select.select_option
-                      service_data:
-                        entity_id: {{ energy.period_helper }}
-                        option: Month
-                  - type: custom:button-card
-                    template: vssp_energy_tab
-                    entity: {{ energy.period_helper }}
-                    name: "{{ t('energy.tab.year') }}"
-                    icon: mdi:calendar
-                    variables:
-                      period: Year
-                    tap_action:
-                      action: call-service
-                      service: input_select.select_option
-                      service_data:
-                        entity_id: {{ energy.period_helper }}
-                        option: Year
+          # EN | Bottom: 5-day sunshine forecast (replaces the production
+          # EN | chart, which moved to the right of the flow diagram). One
+          # EN | row per day: day, condition icon, condition label with a
+          # EN | sun bar under it, UV index. No temperatures, on purpose.
+          # EN | The forecast is not an attribute any more: it comes from
+          # EN | the weather/subscribe_forecast websocket subscription,
+          # EN | opened once per page and entity (window.__vsspForecast),
+          # EN | which repaints the rows of every card showing it. The
+          # EN | sun bar is 1 - cloud_coverage when the provider gives it,
+          # EN | else a score per condition.
+          # FR | Bas : previsions d'ensoleillement a 5 jours (remplace la
+          # FR | courbe de production, partie a droite du schema de flux).
+          # FR | Une ligne par jour : jour, icone de condition, libelle
+          # FR | avec une barre de soleil dessous, indice UV. Pas de
+          # FR | temperatures, volontairement. La prevision n'est plus un
+          # FR | attribut : elle vient de l'abonnement websocket
+          # FR | weather/subscribe_forecast, ouvert une fois par page et par
+          # FR | entite (window.__vsspForecast), qui repeint les lignes de
+          # FR | chaque carte qui l'affiche. La barre vaut 1 - cloud_coverage
+          # FR | si le fournisseur la donne, sinon un score par condition.
+{% set fc_entity = energy.forecast_entity | default(house.weather_entity) %}
+          - type: custom:button-card
+            entity: {{ fc_entity }}
+            show_icon: false
+            show_name: false
+            show_state: false
+            custom_fields:
+              title: "{{ t('energy.forecast.title') }}"
+              forecast: |
+                [[[
+                  const ID = '{{ fc_entity }}';
+                  const LOCALE = '{{ locale_tag }}';
+                  const LABELS = { {% for cond, label in tr.header.weather_condition.items() %}'{{ cond }}': '{{ label | js }}'{{ ', ' if not loop.last }}{% endfor %} };
+                  const ICONS = { 'sunny': 'weather-sunny', 'clear-night': 'weather-night', 'partlycloudy': 'weather-partly-cloudy',
+                    'cloudy': 'weather-cloudy', 'fog': 'weather-fog', 'rainy': 'weather-rainy', 'pouring': 'weather-pouring',
+                    'lightning': 'weather-lightning', 'lightning-rainy': 'weather-lightning-rainy', 'snowy': 'weather-snowy',
+                    'snowy-rainy': 'weather-snowy-rainy', 'hail': 'weather-hail', 'windy': 'weather-windy',
+                    'windy-variant': 'weather-windy-variant', 'exceptional': 'alert-circle-outline' };
+                  const SUN = { 'sunny': 1, 'clear-night': 1, 'windy': 0.8, 'partlycloudy': 0.55, 'windy-variant': 0.45,
+                    'cloudy': 0.2, 'fog': 0.15, 'rainy': 0.1, 'snowy': 0.1, 'snowy-rainy': 0.05, 'hail': 0.05,
+                    'lightning': 0.1, 'lightning-rainy': 0.05, 'pouring': 0.02, 'exceptional': 0 };
+                  const render = (days) => {
+                    if (!days) return '<div style="color:#56707E;font-size:calc(11px * var(--vssp-scale-label, 1));padding:6px 0;">…</div>';
+                    if (!days.length) return '<div style="color:#56707E;font-size:calc(11px * var(--vssp-scale-label, 1));padding:6px 0;">{{ t("energy.forecast.unavailable") | js }}</div>';
+                    const today = new Date().toDateString();
+                    const wd = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric' });
+                    return days.slice(0, 5).map((d) => {
+                      const dt = new Date(d.datetime);
+                      const day = dt.toDateString() === today ? '{{ t("energy.stat.today") | js }}' : wd.format(dt);
+                      const c = d.condition || 'unknown';
+                      const cc = Number(d.cloud_coverage);
+                      const sun = Math.max(0, Math.min(1, isNaN(cc) || d.cloud_coverage == null ? (SUN[c] ?? 0.3) : 1 - cc / 100));
+                      const col = sun >= 0.75 ? '#FFD700' : (sun >= 0.4 ? '#FFC94D' : '#8FB6C9');
+                      const uv = d.uv_index == null || isNaN(Number(d.uv_index)) ? '' : 'UV ' + Math.round(Number(d.uv_index));
+                      return '<div style="display:grid;grid-template-columns:62px 24px 1fr 38px;align-items:center;column-gap:8px;padding:3px 0;">' +
+                          '<span style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + day + '</span>' +
+                          '<ha-icon icon="mdi:' + (ICONS[c] || 'weather-cloudy') + '" style="--mdc-icon-size:22px;color:' + col + ';' +
+                            (sun >= 0.75 ? 'filter:drop-shadow(0 0 4px rgba(255,215,0,0.6));' : '') + '"></ha-icon>' +
+                          '<div style="min-width:0;">' +
+                            '<div style="color:#FFFFFF;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (LABELS[c] || c) + '</div>' +
+                            '<div style="height:3px;border-radius:2px;background:rgba(255,215,0,0.12);margin-top:3px;">' +
+                              '<div style="height:100%;width:' + Math.round(sun * 100) + '%;border-radius:2px;background:' + col + ';"></div></div>' +
+                          '</div>' +
+                          '<span style="color:#FFD700;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600;text-align:right;white-space:nowrap;">' + uv + '</span>' +
+                        '</div>';
+                    }).join('');
+                  };
+                  this.__vfcRender = render;
+                  const store = window.__vsspForecast = window.__vsspForecast || {};
+                  let s = store[ID];
+                  if (!s && hass && hass.connection) {
+                    s = store[ID] = { days: null, cards: new Set() };
+                    const paint = () => s.cards.forEach((card) => {
+                      if (!card.isConnected) { s.cards.delete(card); return; }
+                      const el = card.shadowRoot && card.shadowRoot.querySelector('.vfc');
+                      if (el && card.__vfcRender) el.innerHTML = card.__vfcRender(s.days);
+                    });
+                    hass.connection.subscribeMessage((m) => { s.days = (m && m.forecast) || []; paint(); },
+                      { type: 'weather/subscribe_forecast', forecast_type: 'daily', entity_id: ID })
+                      .catch(() => { s.days = []; paint(); });
+                  }
+                  if (s) s.cards.add(this);
+                  return '<div class="vfc">' + render(s ? s.days : []) + '</div>';
+                ]]]
+            styles:
+              grid:
+                - grid-template-areas: '"title" "forecast"'
+              card:
+                - margin-top: 6px
+                - background: rgba(0,0,0,.25)
+                - border: 1px solid rgba(0, 229, 255, 0.14)
+                - border-radius: 16px
+                - padding: 10px 14px
+                - box-shadow: none
+                - cursor: default
+              custom_fields:
+                title:
+                  - justify-self: start
+                  - color: "#8FB6C9"
+                  - font-size: calc(12px * var(--vssp-scale-title, 1))
+                  - font-weight: 600
+                  - letter-spacing: .5px
+                  - margin-bottom: 4px
+                forecast:
+                  - width: 100%
 
-              # Courbe : la période suit l'input_select via config-template-card
-              - type: custom:config-template-card
-                entities:
-                  - {{ energy.period_helper }}
-                card:
-                  type: custom:apexcharts-card
-                  header:
-                    show: false
-                  graph_span: >-
-                    ${ states['{{ energy.period_helper }}'].state === 'Day' ? '24h'
-                       : states['{{ energy.period_helper }}'].state === 'Month' ? '30d' : '365d' }
-                  span:
-                    start: >-
-                      ${ states['{{ energy.period_helper }}'].state === 'Day' ? 'day'
-                         : states['{{ energy.period_helper }}'].state === 'Month' ? 'month' : 'year' }
-                  series:
-                    - entity: {{ energy.solar.power }}
-                      name: "{{ t('energy.panel.solar_production') }}"
-                      type: column
-                      color: "#00FFC3"
-                      group_by:
-                        func: avg
-                        duration: >-
-                          ${ states['{{ energy.period_helper }}'].state === 'Day' ? '30min'
-                             : states['{{ energy.period_helper }}'].state === 'Month' ? '1d' : '30d' }
-                  apex_config:
-                    chart:
-                      height: 104
-                    legend:
-                      show: true
-                      position: top
-                      horizontalAlign: left
-                      labels:
-                        colors: "#8FB6C9"
-                    grid:
-                      borderColor: "rgba(255,255,255,0.06)"
-                    xaxis:
-                      labels:
-                        style:
-                          colors: "#56707E"
-                          fontSize: "10px"
-                    yaxis:
-                      labels:
-                        style:
-                          colors: "#56707E"
-                          fontSize: "10px"
-                    plotOptions:
-                      bar:
-                        columnWidth: "62%"
-                        borderRadius: 2
-                  card_mod:
-                    style: |
-                      ha-card {
-                        background: transparent !important;
-                        border: none !important;
-                        box-shadow: none !important;
-                      }
-
-              # Pied : capacité annuelle + % de l'objectif
-              - type: custom:button-card
-                show_icon: false
-                show_name: false
-                show_state: false
-                entity: {{ energy.solar.year }}
-                custom_fields:
-                  cap: |
-                    [[[
-                      const LOCALE = '{{ locale_tag }}';
-                      const c = states['{{ energy.solar.capacity_helper }}'];
-                      const cap = c ? Number(c.state) : 12500;
-                      return '<span style="color:#56707E;font-size:calc(11px * var(--vssp-scale-label, 1))">{{ t('energy.stat.annual_capacity') }}: ' +
-                             cap.toLocaleString(LOCALE) + ' kWh</span>';
-                    ]]]
-                  goal: |
-                    [[[
-                      const LOCALE = '{{ locale_tag }}';
-                      const c = states['{{ energy.solar.capacity_helper }}'];
-                      const cap = c ? Number(c.state) : 12500;
-                      const y = entity && !isNaN(Number(entity.state)) ? Number(entity.state) : 0;
-                      const pct = cap > 0 ? (y / cap * 100) : 0;
-                      return '<span style="color:#00E5FF;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600">' +
-                             pct.toLocaleString(LOCALE, { maximumFractionDigits: 1 }) +
-                             '% de l\'objectif annuel</span>';
-                    ]]]
-                styles:
-                  grid:
-                    - grid-template-areas: '"cap goal"'
-                    - grid-template-columns: 1fr auto
-                    - align-items: center
-                  card:
-                    - background: transparent
-                    - box-shadow: none
-                    - border: none
-                    - border-top: 1px solid rgba(0, 229, 255, 0.1)
-                    - border-radius: 0
-                    - padding: 10px 0 0 0
-                    - cursor: default
-                    - pointer-events: none
-                  custom_fields:
-                    cap:
-                      - justify-self: start
-                      - text-align: left
-                    goal:
-                      - justify-self: end
-                      - text-align: right
+          # Pied : capacité annuelle + % de l'objectif
+          - type: custom:button-card
+            show_icon: false
+            show_name: false
+            show_state: false
+            entity: {{ energy.solar.year }}
+            custom_fields:
+              cap: |
+                [[[
+                  const LOCALE = '{{ locale_tag }}';
+                  const c = states['{{ energy.solar.capacity_helper }}'];
+                  const cap = c ? Number(c.state) : 12500;
+                  return '<span style="color:#56707E;font-size:calc(11px * var(--vssp-scale-label, 1))">{{ t('energy.stat.annual_capacity') }}: ' +
+                         cap.toLocaleString(LOCALE) + ' kWh</span>';
+                ]]]
+              goal: |
+                [[[
+                  const LOCALE = '{{ locale_tag }}';
+                  const c = states['{{ energy.solar.capacity_helper }}'];
+                  const cap = c ? Number(c.state) : 12500;
+                  const y = entity && !isNaN(Number(entity.state)) ? Number(entity.state) : 0;
+                  const pct = cap > 0 ? (y / cap * 100) : 0;
+                  return '<span style="color:#00E5FF;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600">' +
+                         pct.toLocaleString(LOCALE, { maximumFractionDigits: 1 }) +
+                         '% de l\'objectif annuel</span>';
+                ]]]
+            styles:
+              grid:
+                - grid-template-areas: '"cap goal"'
+                - grid-template-columns: 1fr auto
+                - align-items: center
+              card:
+                - background: transparent
+                - box-shadow: none
+                - border: none
+                - border-top: 1px solid rgba(0, 229, 255, 0.1)
+                - border-radius: 0
+                - padding: 10px 0 0 0
+                - cursor: default
+                - pointer-events: none
+              custom_fields:
+                cap:
+                  - justify-self: start
+                  - text-align: left
+                goal:
+                  - justify-self: end
+                  - text-align: right
 
       # ═══════════════════════════════════════════════════════════════
       # EN | PANEL 2 — PER-DEVICE CONSUMPTION
@@ -799,308 +777,318 @@ views:
             template: vssp_section_title
             name: "{{ t('energy.panel.flow') }}"
 
-          - type: custom:button-card
-            show_icon: false
-            show_name: false
-            show_state: false
-            triggers_update:
-              - {{ energy.solar.power }}
-              - {{ energy.totals.power }}
-              - {{ energy.grid.export_power }}
-              - {{ energy.grid.import_power }}
-              - {{ energy.solar.inverter_running }}
-              - {{ grid_voltage }}
-              - {{ grid_frequency }}
-              - {{ grid_current }}
-              - {{ grid_pf }}
-              - {{ solar_current }}
-              - {{ solar_pf }}
-            custom_fields:
-              diagram: |
-                [[[
-                  const LOCALE = '{{ locale_tag }}';
-                  const val = (id, dec) => {
-                    const s = states[id];
-                    if (!s || isNaN(Number(s.state))) return '—';
-                    return Number(s.state).toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
-                  };
-                  // EN | Live numbers drive the animations: a flow only moves when
-                  // EN | more than 10 W passes, and moves faster the more passes.
-                  // FR | Les valeurs pilotent les animations : un flux ne bouge
-                  // FR | qu'au-dela de 10 W, et d'autant plus vite qu'il en passe.
-                  const num = (id) => { const s = states[id]; const n = s ? Number(s.state) : NaN; return isNaN(n) ? 0 : n; };
-                  const ON = 0.01;
-                  const pSolar = num('{{ energy.solar.power }}');
-                  const pHome = num('{{ energy.totals.power }}');
-                  const pExp = num('{{ energy.grid.export_power }}');
-                  const pImp = num('{{ energy.grid.import_power }}');
-                  const dur = (kw) => Math.max(0.7, 2.6 - Math.min(kw, 5) * 0.38);
-                  const flow = (color, kw, rev) => {
-                    const on = kw > ON;
-                    let dots = '';
-                    if (on) {
-                      const d = dur(kw);
-                      for (let i = 0; i < 3; i++) {
-                        dots += '<span class="vf-dot' + (rev ? ' rev' : '') + '" style="background:' + color +
-                                ';box-shadow:0 0 6px ' + color + ';animation-duration:' + d.toFixed(2) +
-                                's;animation-delay:-' + (i * d / 3).toFixed(2) + 's;"></span>';
-                      }
-                    }
-                    return '<div class="vf-track" style="background:' + color + (on ? '40' : '1A') + ';">' + dots + '</div>';
-                  };
-                  const node = (icon, title, sub, subColor, val, valColor, live, iconCls, badge) =>
-                    '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:72px;flex:0 1 auto;text-align:center;white-space:normal;line-height:1.25;">' +
-                      '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600;letter-spacing:.5px;">' + title + '</div>' +
-                      '<div class="vf-box' + (live ? ' vf-live' : '') + '" style="--vf-glow:' + valColor + '80;">' +
-                        '<ha-icon icon="' + icon + '" class="' + (live ? iconCls : '') + '" style="--mdc-icon-size:34px;color:' + valColor + ';opacity:' + (live ? 1 : .55) + ';"></ha-icon>' +
-                        (badge || '') +
-                      '</div>' +
-                      '<div style="color:#56707E;font-size:calc(10px * var(--vssp-scale-label, 1));">' + sub + '</div>' +
-                      '<div style="color:' + valColor + ';font-size:calc(20px * var(--vssp-scale-value, 1));font-weight:700;white-space:nowrap;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
-                    '</div>';
-                  const badge = (icon, color, cls) =>
-                    '<ha-icon icon="' + icon + '" class="vf-badge ' + (cls || '') + '" style="color:' + color + ';"></ha-icon>';
-                  const arrow = (color, kw) =>
-                    '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:16px;">' +
-                      flow(color, kw, false) +
-                      '<ha-icon icon="mdi:menu-right" class="' + (kw > ON ? 'vf-chev' : '') + '" style="--mdc-icon-size:20px;color:' + color + ';margin-left:-8px;opacity:' + (kw > ON ? 1 : .35) + ';"></ha-icon>' +
-                    '</div>';
-                  const inv = states['{{ energy.solar.inverter_running }}'];
-                  const invOn = !!(inv && inv.state === 'on');
-                  const invTxt = !inv ? '{{ t("energy.flow.status_unknown") | js }}' : (invOn ? '{{ t("energy.flow.running") | js }}' : '{{ t("energy.flow.stopped") | js }}');
-                  const invCol = invOn ? '#00FFC3' : '#FF3D71';
-                  const exch =
-                    '<div style="flex:1.2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:22px;min-width:72px;">' +
-                      '<div style="text-align:center;color:#FFD700;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t('energy.stat.exported') | js }}<br>' +
-                        '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
-                      '<div style="display:flex;align-items:center;">' +
-                        flow('#FFD700', pExp, false) +
-                        '<ha-icon icon="mdi:menu-right" class="' + (pExp > ON ? 'vf-chev' : '') + '" style="--mdc-icon-size:18px;color:#FFD700;margin-left:-8px;opacity:' + (pExp > ON ? 1 : .35) + ';"></ha-icon>' +
-                      '</div>' +
-                      '<div style="display:flex;align-items:center;">' +
-                        '<ha-icon icon="mdi:menu-left" class="' + (pImp > ON ? 'vf-chev-rev' : '') + '" style="--mdc-icon-size:18px;color:#FF9800;margin-right:-8px;opacity:' + (pImp > ON ? 1 : .35) + ';"></ha-icon>' +
-                        flow('#FF9800', pImp, true) +
-                      '</div>' +
-                      '<div style="text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
-                        '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
-                    '</div>';
-                  // EN | Minimum widths: 4 nodes x 72 + 2 arrows x 24 + exchange 72
-                  // EN | + gaps = 432px. At 96/44/86 they summed to 582px, wider than
-                  // EN | the 467px this panel gets on an iPad in landscape, and the
-                  // EN | Grid node at the far right was clipped by overflow:hidden.
-                  // FR | Largeurs minimales : 4 noeuds x 72 + 2 fleches x 24 + echange
-                  // FR | 72 + espaces = 432px. A 96/44/86 elles faisaient 582px, plus
-                  // FR | que les 467px de ce panneau sur iPad paysage : le noeud Reseau,
-                  // FR | tout a droite, etait coupe par overflow:hidden.
-                  // EN | Second line under a node: amps and power factor of its clamp.
-                  // FR | Seconde ligne sous un noeud : intensite et cos phi de sa pince.
-                  const elec = (a, pf) => '<br><span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' +
-                    val(a, 2) + ' A<br>cos φ ' + val(pf, 2) + '</span>';
-                  const legend = (color, txt) =>
-                    '<div style="display:flex;align-items:center;gap:6px;">' +
-                      '<div style="width:16px;height:2px;background:' + color + ';"></div>' +
-                      '<span style="color:#8FB6C9;font-size:calc(10px * var(--vssp-scale-label, 1));">' + txt + '</span></div>';
-                  return '<div style="width:100%;">' +
-                    '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:2px;padding:0 10px;box-sizing:border-box;">' +
-                      node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}' + elec('{{ solar_current }}', '{{ solar_pf }}'), '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3',
-                           pSolar > ON, 'vf-shine', pSolar > ON ? badge('mdi:white-balance-sunny', '#FFD700', 'vf-spin') : badge('mdi:weather-night', '#56707E', '')) +
-                      arrow('#00FFC3', pSolar) +
-                      node('mdi:current-ac', '{{ t("energy.flow.inverter") | js }}', '{{ t("energy.flow.status") | js }}', '#56707E', invTxt, invCol,
-                           invOn, 'vf-pulse', invOn ? badge('mdi:flash', '#FFD700', 'vf-blink') : '') +
-                      arrow('#00E5FF', pSolar) +
-                      node('mdi:home-lightning-bolt-outline', '{{ t("energy.flow.home") | js }}', '{{ t("energy.flow.current_consumption") | js }}', '#56707E', val('{{ energy.totals.power }}', 2) + ' kW', '#00E5FF',
-                           pHome > ON, 'vf-pulse', '') +
-                      exch +
-                      node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' + val('{{ grid_voltage }}', 1) + ' V<br>' + val('{{ grid_frequency }}', 1) + ' Hz</span>' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', ' ',
-                           pImp > ON ? '#FF9800' : (pExp > ON ? '#FFD700' : '#8FB6C9'),
-                           pImp > ON || pExp > ON, 'vf-pulse',
-                           pImp > ON ? badge('mdi:arrow-down-bold', '#FF9800', 'vf-drop') : (pExp > ON ? badge('mdi:arrow-up-bold', '#FFD700', 'vf-rise') : '')) +
-                    '</div>' +
-                    '<div style="display:flex;gap:20px;justify-content:center;margin-top:12px;padding-top:10px;' +
-                      'border-top:1px solid rgba(0, 229, 255, 0.1);">' +
-                      legend('#00FFC3', '{{ t("energy.stat.produced") | js }}') + legend('#00E5FF', '{{ t("energy.stat.consumed") | js }}') +
-                      legend('#FFD700', '{{ t("energy.stat.exported") | js }}') + legend('#FF9800', '{{ t("energy.stat.imported") | js }}') +
-                    '</div></div>';
-                ]]]
-            # EN | Keyframes for the flow diagram. extra_styles lands in the
-            # EN | card's shadow root, the same root the custom_fields HTML is
-            # EN | rendered into, so these classes reach it.
-            # FR | Images-cles du schema. extra_styles est injecte dans la
-            # FR | racine fantome de la carte, celle ou est rendu le HTML des
-            # FR | custom_fields : ces classes l'atteignent.
-            extra_styles: |
-              .vf-track { position: relative; flex: 1; width: 100%; height: 3px; border-radius: 2px; overflow: hidden; }
-              .vf-dot { position: absolute; top: 0; left: -22%; width: 22%; height: 100%; border-radius: 2px; animation: vf-run linear infinite; }
-              .vf-dot.rev { animation-name: vf-run-rev; }
-              @keyframes vf-run { from { left: -22%; } to { left: 100%; } }
-              @keyframes vf-run-rev { from { left: 100%; } to { left: -22%; } }
-              .vf-box { position: relative; width: 64px; height: 64px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: rgba(0, 229, 255, 0.07); border: 1px solid rgba(0, 229, 255, 0.2); }
-              .vf-box.vf-live { animation: vf-halo 2.6s ease-in-out infinite; }
-              @keyframes vf-halo { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 16px 2px var(--vf-glow); } }
-              .vf-pulse { animation: vf-pulse 2.2s ease-in-out infinite; }
-              @keyframes vf-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
-              .vf-shine { animation: vf-shine 3s ease-in-out infinite; }
-              @keyframes vf-shine { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.45) drop-shadow(0 0 6px #00FFC3); } }
-              .vf-badge { position: absolute; top: -9px; right: -9px; --mdc-icon-size: 20px; }
-              .vf-spin { animation: vf-spin 8s linear infinite; }
-              @keyframes vf-spin { to { transform: rotate(360deg); } }
-              .vf-blink { animation: vf-blink 1.4s ease-in-out infinite; }
-              @keyframes vf-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-              .vf-drop { animation: vf-drop 1.6s ease-in-out infinite; }
-              @keyframes vf-drop { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
-              .vf-rise { animation: vf-rise 1.6s ease-in-out infinite; }
-              @keyframes vf-rise { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-3px); } }
-              .vf-chev { animation: vf-nudge 1.2s ease-in-out infinite; }
-              .vf-chev-rev { animation: vf-nudge-rev 1.2s ease-in-out infinite; }
-              @keyframes vf-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
-              @keyframes vf-nudge-rev { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-3px); } }
-              @media (prefers-reduced-motion: reduce) {
-                .vf-dot, .vf-live, .vf-pulse, .vf-shine, .vf-spin, .vf-blink, .vf-drop, .vf-rise, .vf-chev, .vf-chev-rev { animation: none !important; }
-              }
-            styles:
-              grid:
-                - grid-template-areas: '"diagram"'
-              card:
-                - background: transparent
-                - box-shadow: none
-                - border: none
-                - padding: 0
-                - cursor: default
-                - pointer-events: none
-              custom_fields:
-                diagram:
-                  - width: 100%
-
-      # ═══════════════════════════════════════════════════════════════
-      # PANNEAU 5 — EXCÉDENT & REVENTE EDF
-      # ═══════════════════════════════════════════════════════════════
-      - type: vertical-stack
-        view_layout:
-          grid-area: edf
-        card_mod:
-          style: |
-            :host {
-              display: flex;
-              flex-direction: column;
-              height: 100%;
-              box-sizing: border-box;
-              background: var(--card-background-color, rgba(8,18,28,0.75));
-              border-radius: var(--ha-card-border-radius, 20px);
-              border: 1px solid rgba(0, 229, 255, 0.28);
-              backdrop-filter: blur(12px);
-              box-shadow: 0 0 18px rgba(0, 229, 255, 0.15);
-              padding: 16px 18px;
-              overflow: hidden;
-            }
-        cards:
-          - type: custom:button-card
-            template: vssp_section_title
-            name: "{{ t('energy.panel.grid') }}"
-
+          # EN | The diagram now has the full width (the Grid panel is
+          # EN | gone) and shares it with the solar production chart on
+          # EN | its right, moved here from SOLAR PRODUCTION. !important on
+          # EN | flex: horizontal-stack's own `#root > *` rule beats :host.
+          # FR | Le schema a desormais toute la largeur (le panneau Reseau
+          # FR | est supprime) et la partage avec la courbe de production
+          # FR | solaire a sa droite, venue de PRODUCTION SOLAIRE.
+          # FR | !important sur flex : la regle `#root > *` du
+          # FR | horizontal-stack l'emporte sur :host.
           - type: horizontal-stack
             cards:
               - type: custom:button-card
-                template: vssp_energy_stat
-                entity: {{ energy.grid.export_today }}
-                label: "{{ t('energy.stat.exported') }}"
-                variables:
-                  accent: "#00FFC3"
-                  size: "22px"
-              - type: custom:button-card
-                template: vssp_energy_stat
-                entity: {{ energy.grid.export_month }}
-                label: "{{ t('energy.stat.export_revenue') }}"
-                variables:
-                  accent: "#00FFC3"
-                  size: "22px"
+                card_mod:
+                  style: |
+                    :host { flex: 1.5 1 0 !important; min-width: 0; }
+                show_icon: false
+                show_name: false
+                show_state: false
+                triggers_update:
+                  - {{ energy.solar.power }}
+                  - {{ energy.totals.power }}
+                  - {{ energy.grid.export_power }}
+                  - {{ energy.grid.import_power }}
+                  - {{ energy.solar.inverter_running }}
+                  - {{ grid_voltage }}
+                  - {{ grid_frequency }}
+                  - {{ grid_current }}
+                  - {{ grid_pf }}
+                  - {{ solar_current }}
+                  - {{ solar_pf }}
+                custom_fields:
+                  diagram: |
+                    [[[
+                      const LOCALE = '{{ locale_tag }}';
+                      const val = (id, dec) => {
+                        const s = states[id];
+                        if (!s || isNaN(Number(s.state))) return '—';
+                        return Number(s.state).toLocaleString(LOCALE, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+                      };
+                      // EN | Live numbers drive the animations: a flow only moves when
+                      // EN | more than 10 W passes, and moves faster the more passes.
+                      // FR | Les valeurs pilotent les animations : un flux ne bouge
+                      // FR | qu'au-dela de 10 W, et d'autant plus vite qu'il en passe.
+                      const num = (id) => { const s = states[id]; const n = s ? Number(s.state) : NaN; return isNaN(n) ? 0 : n; };
+                      const ON = 0.01;
+                      const pSolar = num('{{ energy.solar.power }}');
+                      const pHome = num('{{ energy.totals.power }}');
+                      const pExp = num('{{ energy.grid.export_power }}');
+                      const pImp = num('{{ energy.grid.import_power }}');
+                      const dur = (kw) => Math.max(0.7, 2.6 - Math.min(kw, 5) * 0.38);
+                      const flow = (color, kw, rev) => {
+                        const on = kw > ON;
+                        let dots = '';
+                        if (on) {
+                          const d = dur(kw);
+                          for (let i = 0; i < 3; i++) {
+                            dots += '<span class="vf-dot' + (rev ? ' rev' : '') + '" style="background:' + color +
+                                    ';box-shadow:0 0 6px ' + color + ';animation-duration:' + d.toFixed(2) +
+                                    's;animation-delay:-' + (i * d / 3).toFixed(2) + 's;"></span>';
+                          }
+                        }
+                        return '<div class="vf-track" style="background:' + color + (on ? '40' : '1A') + ';">' + dots + '</div>';
+                      };
+                      const node = (icon, title, sub, subColor, val, valColor, live, iconCls, badge) =>
+                        '<div style="display:flex;flex-direction:column;align-items:center;gap:6px;min-width:72px;flex:0 1 auto;text-align:center;white-space:normal;line-height:1.25;">' +
+                          '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:600;letter-spacing:.5px;">' + title + '</div>' +
+                          '<div class="vf-box' + (live ? ' vf-live' : '') + '" style="--vf-glow:' + valColor + '80;">' +
+                            '<ha-icon icon="' + icon + '" class="' + (live ? iconCls : '') + '" style="--mdc-icon-size:34px;color:' + valColor + ';opacity:' + (live ? 1 : .55) + ';"></ha-icon>' +
+                            (badge || '') +
+                          '</div>' +
+                          '<div style="color:#56707E;font-size:calc(10px * var(--vssp-scale-label, 1));">' + sub + '</div>' +
+                          '<div style="color:' + valColor + ';font-size:calc(20px * var(--vssp-scale-value, 1));font-weight:700;white-space:nowrap;font-family:var(--vssp-font-display,Orbitron,sans-serif);">' + val + '</div>' +
+                        '</div>';
+                      const badge = (icon, color, cls) =>
+                        '<ha-icon icon="' + icon + '" class="vf-badge ' + (cls || '') + '" style="color:' + color + ';"></ha-icon>';
+                      const arrow = (color, kw) =>
+                        '<div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:34px;min-width:16px;">' +
+                          flow(color, kw, false) +
+                          '<ha-icon icon="mdi:menu-right" class="' + (kw > ON ? 'vf-chev' : '') + '" style="--mdc-icon-size:20px;color:' + color + ';margin-left:-8px;opacity:' + (kw > ON ? 1 : .35) + ';"></ha-icon>' +
+                        '</div>';
+                      const inv = states['{{ energy.solar.inverter_running }}'];
+                      const invOn = !!(inv && inv.state === 'on');
+                      const invTxt = !inv ? '{{ t("energy.flow.status_unknown") | js }}' : (invOn ? '{{ t("energy.flow.running") | js }}' : '{{ t("energy.flow.stopped") | js }}');
+                      const invCol = invOn ? '#00FFC3' : '#FF3D71';
+                      const exch =
+                        '<div style="flex:1.2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:22px;min-width:72px;">' +
+                          '<div style="text-align:center;color:#FFD700;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t('energy.stat.exported') | js }}<br>' +
+                            '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
+                          '<div style="display:flex;align-items:center;">' +
+                            flow('#FFD700', pExp, false) +
+                            '<ha-icon icon="mdi:menu-right" class="' + (pExp > ON ? 'vf-chev' : '') + '" style="--mdc-icon-size:18px;color:#FFD700;margin-left:-8px;opacity:' + (pExp > ON ? 1 : .35) + ';"></ha-icon>' +
+                          '</div>' +
+                          '<div style="display:flex;align-items:center;">' +
+                            '<ha-icon icon="mdi:menu-left" class="' + (pImp > ON ? 'vf-chev-rev' : '') + '" style="--mdc-icon-size:18px;color:#FF9800;margin-right:-8px;opacity:' + (pImp > ON ? 1 : .35) + ';"></ha-icon>' +
+                            flow('#FF9800', pImp, true) +
+                          '</div>' +
+                          '<div style="text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
+                            '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
+                        '</div>';
+                      // EN | Minimum widths: 4 nodes x 72 + 2 arrows x 24 + exchange 72
+                      // EN | + gaps = 432px. At 96/44/86 they summed to 582px, wider than
+                      // EN | the 467px this panel gets on an iPad in landscape, and the
+                      // EN | Grid node at the far right was clipped by overflow:hidden.
+                      // FR | Largeurs minimales : 4 noeuds x 72 + 2 fleches x 24 + echange
+                      // FR | 72 + espaces = 432px. A 96/44/86 elles faisaient 582px, plus
+                      // FR | que les 467px de ce panneau sur iPad paysage : le noeud Reseau,
+                      // FR | tout a droite, etait coupe par overflow:hidden.
+                      // EN | Second line under a node: amps and power factor of its clamp.
+                      // FR | Seconde ligne sous un noeud : intensite et cos phi de sa pince.
+                      const elec = (a, pf) => '<br><span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' +
+                        val(a, 2) + ' A<br>cos φ ' + val(pf, 2) + '</span>';
+                      const legend = (color, txt) =>
+                        '<div style="display:flex;align-items:center;gap:6px;">' +
+                          '<div style="width:16px;height:2px;background:' + color + ';"></div>' +
+                          '<span style="color:#8FB6C9;font-size:calc(10px * var(--vssp-scale-label, 1));">' + txt + '</span></div>';
+                      return '<div style="width:100%;">' +
+                        '<div style="display:flex;align-items:flex-start;justify-content:space-between;width:100%;gap:2px;padding:0 10px;box-sizing:border-box;">' +
+                          node('mdi:solar-panel-large', '{{ t("energy.flow.solar_panels") | js }}', '{{ t("energy.flow.current_production") | js }}' + elec('{{ solar_current }}', '{{ solar_pf }}'), '#56707E', val('{{ energy.solar.power }}', 2) + ' kW', '#00FFC3',
+                               pSolar > ON, 'vf-shine', pSolar > ON ? badge('mdi:white-balance-sunny', '#FFD700', 'vf-spin') : badge('mdi:weather-night', '#56707E', '')) +
+                          arrow('#00FFC3', pSolar) +
+                          node('mdi:current-ac', '{{ t("energy.flow.inverter") | js }}', '{{ t("energy.flow.status") | js }}', '#56707E', invTxt, invCol,
+                               invOn, 'vf-pulse', invOn ? badge('mdi:flash', '#FFD700', 'vf-blink') : '') +
+                          arrow('#00E5FF', pSolar) +
+                          node('mdi:home-lightning-bolt-outline', '{{ t("energy.flow.home") | js }}', '{{ t("energy.flow.current_consumption") | js }}', '#56707E', val('{{ energy.totals.power }}', 2) + ' kW', '#00E5FF',
+                               pHome > ON, 'vf-pulse', '') +
+                          exch +
+                          node('mdi:transmission-tower', '{{ t("energy.flow.grid") | js }}', '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">' + val('{{ grid_voltage }}', 1) + ' V<br>' + val('{{ grid_frequency }}', 1) + ' Hz</span>' + elec('{{ grid_current }}', '{{ grid_pf }}'), '#56707E', ' ',
+                               pImp > ON ? '#FF9800' : (pExp > ON ? '#FFD700' : '#8FB6C9'),
+                               pImp > ON || pExp > ON, 'vf-pulse',
+                               pImp > ON ? badge('mdi:arrow-down-bold', '#FF9800', 'vf-drop') : (pExp > ON ? badge('mdi:arrow-up-bold', '#FFD700', 'vf-rise') : '')) +
+                        '</div>' +
+                        '<div style="display:flex;gap:20px;justify-content:center;margin-top:12px;padding-top:10px;' +
+                          'border-top:1px solid rgba(0, 229, 255, 0.1);">' +
+                          legend('#00FFC3', '{{ t("energy.stat.produced") | js }}') + legend('#00E5FF', '{{ t("energy.stat.consumed") | js }}') +
+                          legend('#FFD700', '{{ t("energy.stat.exported") | js }}') + legend('#FF9800', '{{ t("energy.stat.imported") | js }}') +
+                        '</div></div>';
+                    ]]]
+                # EN | Keyframes for the flow diagram. extra_styles lands in the
+                # EN | card's shadow root, the same root the custom_fields HTML is
+                # EN | rendered into, so these classes reach it.
+                # FR | Images-cles du schema. extra_styles est injecte dans la
+                # FR | racine fantome de la carte, celle ou est rendu le HTML des
+                # FR | custom_fields : ces classes l'atteignent.
+                extra_styles: |
+                  .vf-track { position: relative; flex: 1; width: 100%; height: 3px; border-radius: 2px; overflow: hidden; }
+                  .vf-dot { position: absolute; top: 0; left: -22%; width: 22%; height: 100%; border-radius: 2px; animation: vf-run linear infinite; }
+                  .vf-dot.rev { animation-name: vf-run-rev; }
+                  @keyframes vf-run { from { left: -22%; } to { left: 100%; } }
+                  @keyframes vf-run-rev { from { left: 100%; } to { left: -22%; } }
+                  .vf-box { position: relative; width: 64px; height: 64px; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: rgba(0, 229, 255, 0.07); border: 1px solid rgba(0, 229, 255, 0.2); }
+                  .vf-box.vf-live { animation: vf-halo 2.6s ease-in-out infinite; }
+                  @keyframes vf-halo { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 16px 2px var(--vf-glow); } }
+                  .vf-pulse { animation: vf-pulse 2.2s ease-in-out infinite; }
+                  @keyframes vf-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+                  .vf-shine { animation: vf-shine 3s ease-in-out infinite; }
+                  @keyframes vf-shine { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.45) drop-shadow(0 0 6px #00FFC3); } }
+                  .vf-badge { position: absolute; top: -9px; right: -9px; --mdc-icon-size: 20px; }
+                  .vf-spin { animation: vf-spin 8s linear infinite; }
+                  @keyframes vf-spin { to { transform: rotate(360deg); } }
+                  .vf-blink { animation: vf-blink 1.4s ease-in-out infinite; }
+                  @keyframes vf-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+                  .vf-drop { animation: vf-drop 1.6s ease-in-out infinite; }
+                  @keyframes vf-drop { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+                  .vf-rise { animation: vf-rise 1.6s ease-in-out infinite; }
+                  @keyframes vf-rise { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-3px); } }
+                  .vf-chev { animation: vf-nudge 1.2s ease-in-out infinite; }
+                  .vf-chev-rev { animation: vf-nudge-rev 1.2s ease-in-out infinite; }
+                  @keyframes vf-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+                  @keyframes vf-nudge-rev { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-3px); } }
+                  @media (prefers-reduced-motion: reduce) {
+                    .vf-dot, .vf-live, .vf-pulse, .vf-shine, .vf-spin, .vf-blink, .vf-drop, .vf-rise, .vf-chev, .vf-chev-rev { animation: none !important; }
+                  }
+                styles:
+                  grid:
+                    - grid-template-areas: '"diagram"'
+                  card:
+                    - background: transparent
+                    - box-shadow: none
+                    - border: none
+                    - padding: 0
+                    - cursor: default
+                    - pointer-events: none
+                  custom_fields:
+                    diagram:
+                      - width: 100%
+              - type: vertical-stack
+                card_mod:
+                  style: |
+                    :host {
+                      flex: 1 1 0 !important;
+                      min-width: 0;
+                      border-left: 1px solid rgba(0, 229, 255, 0.14);
+                      padding-left: 14px;
+                    }
+                cards:
+                  - type: horizontal-stack
+                    cards:
+                      - type: custom:button-card
+                        template: vssp_section_title
+                        name: "Production (kWh)"
+                        styles:
+                          name:
+                            - font-size: calc(12px * var(--vssp-scale-title, 1))
+                            - font-family: inherit
+                          card:
+                            - padding: 0
+                        card_mod:
+                          style: |
+                            :host { flex: 1.4 1 0; display: flex; align-items: center; }
+                      # EN | Day / Month / Year tabs (they drive the input_select).
+              # EN | The DISPLAYED label is translated; the STORED value stays
+              # EN | English because the JS below compares it.
+              # FR | Onglets Jour / Mois / Annee (pilotent l'input_select).
+              # FR | Le libelle AFFICHE est traduit ; la valeur STOCKEE reste
+              # FR | en anglais car le JS ci-dessous la compare.
+                      - type: custom:button-card
+                        template: vssp_energy_tab
+                        entity: {{ energy.period_helper }}
+                        name: "{{ t('energy.tab.day') }}"
+                        icon: mdi:weather-sunny
+                        variables:
+                          period: Day
+                        tap_action:
+                          action: call-service
+                          service: input_select.select_option
+                          service_data:
+                            entity_id: {{ energy.period_helper }}
+                            option: Day
+                      - type: custom:button-card
+                        template: vssp_energy_tab
+                        entity: {{ energy.period_helper }}
+                        name: "{{ t('energy.tab.month') }}"
+                        icon: mdi:calendar-month
+                        variables:
+                          period: Month
+                        tap_action:
+                          action: call-service
+                          service: input_select.select_option
+                          service_data:
+                            entity_id: {{ energy.period_helper }}
+                            option: Month
+                      - type: custom:button-card
+                        template: vssp_energy_tab
+                        entity: {{ energy.period_helper }}
+                        name: "{{ t('energy.tab.year') }}"
+                        icon: mdi:calendar
+                        variables:
+                          period: Year
+                        tap_action:
+                          action: call-service
+                          service: input_select.select_option
+                          service_data:
+                            entity_id: {{ energy.period_helper }}
+                            option: Year
 
-          - type: custom:button-card
-            show_icon: false
-            show_name: false
-            show_state: true
-            show_label: true
-            entity: {{ energy.grid.revenue_month }}
-            label: "{{ t('energy.stat.estimate_month') }}"
-            custom_fields:
-              period: '<span style="color:#8FB6C9;font-size:calc(12px * var(--vssp-scale-label, 1));">{{ t("energy.stat.this_month") }}</span>'
-              tarif: |
-                [[[
-                  const LOCALE = '{{ locale_tag }}';
-                  const t = states['{{ energy.solar.tarif_helper }}'];
-                  const v = t ? Number(t.state).toLocaleString(LOCALE, { minimumFractionDigits: 2 }) : '0,20';
-                  return '<span style="color:#00E5FF;font-size:calc(11px * var(--vssp-scale-label, 1));border:1px solid rgba(0, 229, 255, 0.35);' +
-                         'border-radius:8px;padding:4px 8px;background:rgba(0, 229, 255, 0.08);">' +
-                         v + ' \u20AC/kWh</span>';
-                ]]]
-            styles:
-              grid:
-                - grid-template-areas: '"l l" "s period" "s tarif"'
-                - grid-template-columns: auto 1fr
-                - column-gap: 12px
-                - row-gap: 2px
-                - justify-items: start
-                - align-items: center
-              card:
-                - background: transparent
-                - box-shadow: none
-                - border: none
-                - border-top: 1px solid rgba(0, 229, 255, 0.1)
-                - border-radius: 0
-                - margin-top: 8px
-                - padding: 12px 2px 4px 2px
-                - cursor: default
-                - pointer-events: none
-              label:
-                - color: "var(--secondary-text-color, #8FB6C9)"
-                - font-size: calc(11px * var(--vssp-scale-label, 1))
-                - justify-self: start
-                - text-align: left
-              state:
-                - color: "#00FFC3"
-                - font-size: calc(28px * var(--vssp-scale-value, 1))
-                - font-weight: 700
-                - justify-self: start
-                - text-align: left
-              custom_fields:
-                period:
-                  - justify-self: start
-                  - text-align: left
-                tarif:
-                  - justify-self: end
-                  - text-align: right
-
-          - type: custom:button-card
-            show_icon: false
-            show_name: true
-            show_state: true
-            entity: {{ energy.grid.revenue_year }}
-            name: "{{ t('energy.stat.estimate_year') }}"
-            styles:
-              grid:
-                - grid-template-areas: '"n s"'
-                - grid-template-columns: 1fr auto
-                - align-items: center
-              card:
-                - background: transparent
-                - box-shadow: none
-                - border: none
-                - border-top: 1px solid rgba(0, 229, 255, 0.1)
-                - border-radius: 0
-                - padding: 12px 2px 2px 2px
-                - margin-top: 6px
-                - cursor: default
-                - pointer-events: none
-              name:
-                - color: "var(--secondary-text-color, #8FB6C9)"
-                - font-size: calc(12px * var(--vssp-scale-text, 1))
-                - justify-self: start
-                - text-align: left
-              state:
-                - color: "var(--text-primary-color, #FFFFFF)"
-                - font-size: calc(22px * var(--vssp-scale-value, 1))
-                - font-weight: 700
-                - justify-self: end
-                - text-align: right
+                  # Courbe : la période suit l'input_select via config-template-card
+                  - type: custom:config-template-card
+                    entities:
+                      - {{ energy.period_helper }}
+                    card:
+                      type: custom:apexcharts-card
+                      header:
+                        show: false
+                      graph_span: >-
+                        ${ states['{{ energy.period_helper }}'].state === 'Day' ? '24h'
+                           : states['{{ energy.period_helper }}'].state === 'Month' ? '30d' : '365d' }
+                      span:
+                        start: >-
+                          ${ states['{{ energy.period_helper }}'].state === 'Day' ? 'day'
+                             : states['{{ energy.period_helper }}'].state === 'Month' ? 'month' : 'year' }
+                      series:
+                        - entity: {{ energy.solar.power }}
+                          name: "{{ t('energy.panel.solar_production') }}"
+                          type: column
+                          color: "#00FFC3"
+                          group_by:
+                            func: avg
+                            duration: >-
+                              ${ states['{{ energy.period_helper }}'].state === 'Day' ? '30min'
+                                 : states['{{ energy.period_helper }}'].state === 'Month' ? '1d' : '30d' }
+                      apex_config:
+                        chart:
+                          height: 180
+                        legend:
+                          show: true
+                          position: top
+                          horizontalAlign: left
+                          labels:
+                            colors: "#8FB6C9"
+                        grid:
+                          borderColor: "rgba(255,255,255,0.06)"
+                        xaxis:
+                          labels:
+                            style:
+                              colors: "#56707E"
+                              fontSize: "10px"
+                        yaxis:
+                          labels:
+                            style:
+                              colors: "#56707E"
+                              fontSize: "10px"
+                        plotOptions:
+                          bar:
+                            columnWidth: "62%"
+                            borderRadius: 2
+                      card_mod:
+                        style: |
+                          ha-card {
+                            background: transparent !important;
+                            border: none !important;
+                            box-shadow: none !important;
+                          }
 
       # ═══════════════════════════════════════════════════════════════
       # PANNEAU 6 — TABLEAU ÉLECTRIQUE

@@ -359,6 +359,9 @@ energy:
     estimate_year: Estimate this year
   # EN | Energy flow diagram — node names and status wording.
   # FR | Schema de flux energetique — noms des noeuds et libelles de statut.
+  forecast:
+    title: Sunshine forecast — 5 days
+    unavailable: Forecast unavailable
   flow:
     solar_panels: Solar panels
     inverter: Inverter

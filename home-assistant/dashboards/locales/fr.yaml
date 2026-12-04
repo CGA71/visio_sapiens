@@ -254,6 +254,9 @@ energy:
     this_year: Cette année
     estimate_month: Estimation de revente
     estimate_year: Estimation cette année
+  forecast:
+    title: Prévisions d'ensoleillement — 5 jours
+    unavailable: Prévisions indisponibles
   flow:
     solar_panels: Panneaux solaires
     inverter: Onduleur
