@@ -434,11 +434,11 @@ views:
                       const sun = Math.max(0, Math.min(1, isNaN(cc) || d.cloud_coverage == null ? (SUN[c] ?? 0.3) : 1 - cc / 100));
                       const col = sun >= 0.75 ? '#FFD700' : (sun >= 0.4 ? '#FFC94D' : '#8FB6C9');
                       const uv = d.uv_index == null || isNaN(Number(d.uv_index)) ? '' : 'UV ' + Math.round(Number(d.uv_index));
-                      return '<div style="display:grid;grid-template-columns:62px 24px 1fr 38px;align-items:center;column-gap:8px;padding:3px 0;">' +
+                      return '<div style="display:grid;grid-template-columns:62px 22px 1fr 38px;align-items:center;column-gap:8px;padding:1px 0;text-align:left;">' +
                           '<span style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + day + '</span>' +
-                          '<ha-icon icon="mdi:' + (ICONS[c] || 'weather-cloudy') + '" style="--mdc-icon-size:22px;color:' + col + ';' +
+                          '<ha-icon icon="mdi:' + (ICONS[c] || 'weather-cloudy') + '" style="--mdc-icon-size:20px;color:' + col + ';' +
                             (sun >= 0.75 ? 'filter:drop-shadow(0 0 4px rgba(255,215,0,0.6));' : '') + '"></ha-icon>' +
-                          '<div style="min-width:0;">' +
+                          '<div style="min-width:0;text-align:left;">' +
                             '<div style="color:#FFFFFF;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + (LABELS[c] || c) + '</div>' +
                             '<div style="height:3px;border-radius:2px;background:rgba(255,215,0,0.12);margin-top:3px;">' +
                               '<div style="height:100%;width:' + Math.round(sun * 100) + '%;border-radius:2px;background:' + col + ';"></div></div>' +
@@ -472,7 +472,7 @@ views:
                 - background: rgba(0,0,0,.25)
                 - border: 1px solid rgba(0, 229, 255, 0.14)
                 - border-radius: 16px
-                - padding: 10px 14px
+                - padding: 8px 14px
                 - box-shadow: none
                 - cursor: default
               custom_fields:
@@ -482,7 +482,7 @@ views:
                   - font-size: calc(12px * var(--vssp-scale-title, 1))
                   - font-weight: 600
                   - letter-spacing: .5px
-                  - margin-bottom: 4px
+                  - margin-bottom: 2px
                 forecast:
                   - width: 100%
 
@@ -1059,7 +1059,7 @@ views:
                                  : states['{{ energy.period_helper }}'].state === 'Month' ? '1d' : '30d' }
                       apex_config:
                         chart:
-                          height: 180
+                          height: 172
                         legend:
                           show: true
                           position: top
