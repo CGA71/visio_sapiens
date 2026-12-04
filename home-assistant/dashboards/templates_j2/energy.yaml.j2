@@ -861,19 +861,27 @@ views:
                       const invOn = !!(inv && inv.state === 'on');
                       const invTxt = !inv ? '{{ t("energy.flow.status_unknown") | js }}' : (invOn ? '{{ t("energy.flow.running") | js }}' : '{{ t("energy.flow.stopped") | js }}');
                       const invCol = invOn ? '#00FFC3' : '#FF3D71';
+                      // EN | The exported line sits in a 20px row 34px down, like
+                      // EN | arrow(): level with the other animated lines. Its label
+                      // EN | hangs above it (absolute); the imported line follows
+                      // EN | right under it, then its label.
+                      // FR | Le trait exporte est dans une ligne de 20px a 34px,
+                      // FR | comme arrow() : au niveau des autres traits animes. Son
+                      // FR | libelle pend au-dessus (absolute) ; le trait importe
+                      // FR | suit juste dessous, puis son libelle.
                       const exch =
-                        '<div style="flex:1.2;display:flex;flex-direction:column;justify-content:center;gap:10px;padding-top:22px;min-width:72px;">' +
-                          '<div style="text-align:center;color:#FFD700;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t('energy.stat.exported') | js }}<br>' +
-                            '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
-                          '<div style="display:flex;align-items:center;">' +
+                        '<div style="flex:1.2;display:flex;flex-direction:column;padding-top:34px;min-width:72px;">' +
+                          '<div style="position:relative;display:flex;align-items:center;height:20px;">' +
+                            '<div style="position:absolute;bottom:100%;left:0;right:0;margin-bottom:1px;line-height:1.1;text-align:center;color:#FFD700;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t('energy.stat.exported') | js }}<br>' +
+                              '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.export_power }}', 2) + ' kW</b></div>' +
                             flow('#FFD700', pExp, false) +
                             '<ha-icon icon="mdi:menu-right" class="' + (pExp > ON ? 'vf-chev' : '') + '" style="--mdc-icon-size:18px;color:#FFD700;margin-left:-8px;opacity:' + (pExp > ON ? 1 : .35) + ';"></ha-icon>' +
                           '</div>' +
-                          '<div style="display:flex;align-items:center;">' +
+                          '<div style="display:flex;align-items:center;height:20px;margin-top:2px;">' +
                             '<ha-icon icon="mdi:menu-left" class="' + (pImp > ON ? 'vf-chev-rev' : '') + '" style="--mdc-icon-size:18px;color:#FF9800;margin-right:-8px;opacity:' + (pImp > ON ? 1 : .35) + ';"></ha-icon>' +
                             flow('#FF9800', pImp, true) +
                           '</div>' +
-                          '<div style="text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
+                          '<div style="margin-top:4px;text-align:center;color:#FF9800;font-size:calc(10px * var(--vssp-scale-label, 1));">{{ t("energy.stat.imported") | js }}<br>' +
                             '<b style="font-size:calc(17px * var(--vssp-scale-value, 1));">' + val('{{ energy.grid.import_power }}', 2) + ' kW</b></div>' +
                         '</div>';
                       // EN | Minimum widths: 4 nodes x 72 + 2 arrows x 24 + exchange 72
