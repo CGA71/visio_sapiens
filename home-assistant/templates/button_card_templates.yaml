@@ -1325,9 +1325,12 @@ vssp_energy_total_row:
       - text-align: right
 
 # ---------------------------------------------------------------------
-# EN | Daily consumption, two horizontal bars per day, oldest on top:
-# EN | green = solar the house used itself (production - export), brown =
-# EN | drawn from the grid (import). Read from the recorder's long-term
+# EN | Daily energy, oldest on top, today last and named so: each day
+# EN | shows its total consumption (solar used = production - export,
+# EN | plus import) and two bars, green = solar production, brown =
+# EN | drawn from the grid (import). Today's row adds what the live
+# EN | counters gained since the last compiled hour, so it is current
+# EN | instead of up to an hour late. Read from the recorder's long-term
 # EN | statistics (period: day, type: change) of the three lifetime
 # EN | counters, because no daily meter keeps its past days.
 # EN | Not apexcharts-card: its x axis is always a time axis, and with
@@ -1336,9 +1339,13 @@ vssp_energy_total_row:
 # EN | returns the last result from a page-wide cache, refetches it when
 # EN | older than 5 min, and paints its own shadow root when the answer
 # EN | lands. Today only holds the hours already compiled.
-# FR | Consommation par jour, deux barres horizontales par jour, le
-# FR | plus ancien en haut : vert = solaire consomme par la maison (production
-# FR | - export), marron = soutire au reseau (import). Lu dans les
+# FR | Energie par jour, le plus ancien en haut, aujourd'hui en dernier
+# FR | et nomme ainsi : chaque jour affiche sa consommation totale
+# FR | (solaire consomme = production - export, plus import) et deux
+# FR | barres, vert = production solaire, marron = soutire au reseau
+# FR | (import). La ligne du jour ajoute ce que les compteurs en direct
+# FR | ont gagne depuis la derniere heure compilee : elle est a jour au
+# FR | lieu d'avoir jusqu'a une heure de retard. Lu dans les
 # FR | statistiques longue duree du recorder (period: day, type: change)
 # FR | des trois compteurs a vie, car aucun compteur journalier ne garde
 # FR | ses jours passes.
@@ -1368,6 +1375,9 @@ vssp_energy_daily_bars:
     days: 5
     solar_label: Solar
     grid_label: Grid
+    consumed_label: Consumed
+    today_label: Today
+    locale: ""
     empty_label: No data yet
     solar_color: "#43D17A"
     grid_color: "#A0643C"
@@ -1375,13 +1385,29 @@ vssp_energy_daily_bars:
     chart: >
       [[[
         const V = variables;
-        const LOCALE = (hass && hass.locale && hass.locale.language) || 'en-US';
+        const LOCALE = V.locale || (hass && hass.locale && hass.locale.language) || 'en-US';
         const DAYS = Math.max(1, Number(V.days) || 5);
         const ids = [entity ? entity.entity_id : '', V.solar_entity, V.export_entity];
         const key = ids.join('|') + '|' + DAYS;
         const store = (window.__vsspDailyBars = window.__vsspDailyBars || {});
         const fmt = (n) => n.toLocaleString(LOCALE, { maximumFractionDigits: n < 10 ? 1 : 0 });
-        const draw = (rows) => {
+        // EN | Today's row plus the live counters' gain since the newest
+        // EN | compiled statistic (last: id -> state at its end).
+        // FR | La ligne du jour plus le gain des compteurs en direct depuis
+        // FR | la statistique compilee la plus recente (last).
+        const live = (rows, last) => {
+          if (!last) return rows;
+          const gain = (id) => {
+            const st = id && states[id], n = st ? Number(st.state) : NaN;
+            return isNaN(n) || last[id] == null ? 0 : Math.max(0, n - last[id]);
+          };
+          const today = new Date().setHours(0, 0, 0, 0);
+          return rows.map(r => r.date.getTime() !== today ? r : Object.assign({}, r, {
+            imp: r.imp + gain(ids[0]), sol: r.sol + gain(ids[1]), exp: r.exp + gain(ids[2]) }));
+        };
+        const draw = (raw, last) => {
+          const rows = live(raw, last).map(r => ({ date: r.date, solar: r.sol, grid: r.imp,
+            cons: Math.max(0, r.sol - r.exp) + r.imp }));
           const max = Math.max(0.001, ...rows.map(r => Math.max(r.solar, r.grid)));
           const any = rows.some(r => r.solar + r.grid > 0);
           const dot = (c, t) =>
@@ -1408,11 +1434,17 @@ vssp_energy_daily_bars:
               '<span style="min-width:36px;text-align:right;color:' + c + ';font-size:calc(11px * var(--vssp-scale-value, 1));font-weight:600;white-space:nowrap">' +
                 fmt(v) + '<span style="color:#56707E;font-weight:400;font-size:calc(9px * var(--vssp-scale-label, 1))"> kWh</span></span>' +
             '</div>';
+          const today = new Date().setHours(0, 0, 0, 0);
           rows.forEach(r => {
-            const day = r.date.toLocaleDateString(LOCALE, { weekday: 'long' });
+            const isToday = r.date.getTime() === today;
+            const day = isToday ? V.today_label : r.date.toLocaleDateString(LOCALE, { weekday: 'long' });
             html +=
               '<div style="margin:0 0 9px">' +
-                '<div style="color:#8FB6C9;font-size:calc(11px * var(--vssp-scale-label, 1));white-space:nowrap;text-transform:capitalize">' + day + '</div>' +
+                '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap">' +
+                  '<span style="color:' + (isToday ? '#FFFFFF' : '#8FB6C9') + ';font-size:calc(11px * var(--vssp-scale-label, 1));font-weight:' + (isToday ? 700 : 400) + ';text-transform:capitalize">' + day + '</span>' +
+                  '<span style="color:#56707E;font-size:calc(10px * var(--vssp-scale-label, 1))">' + V.consumed_label + ' ' +
+                    '<b style="color:#00E5FF;font-size:calc(12px * var(--vssp-scale-value, 1))">' + fmt(r.cons) + '</b> kWh</span>' +
+                '</div>' +
                 bar(r.solar, V.solar_color, V.solar_label) +
                 bar(r.grid, V.grid_color, V.grid_label) +
               '</div>';
@@ -1422,7 +1454,7 @@ vssp_energy_daily_bars:
         const paint = () => {
           const el = this.shadowRoot && this.shadowRoot.querySelector('.vssp-daily-bars');
           const s = store[key];
-          if (el && s && s.rows) el.innerHTML = draw(s.rows);
+          if (el && s && s.rows) el.innerHTML = draw(s.rows, s.last);
         };
         const s = store[key];
         if (hass && (!s || (!s.busy && Date.now() - s.at > 300000))) {
@@ -1432,8 +1464,10 @@ vssp_energy_daily_bars:
           hass.callWS({
             type: 'recorder/statistics_during_period',
             start_time: start.toISOString(), end_time: end.toISOString(),
-            statistic_ids: ids, period: 'day', types: ['change'],
+            statistic_ids: ids, period: 'day', types: ['change', 'state'],
           }).then((res) => {
+            const last = {};
+            ids.forEach(id => { const a = res[id] || []; if (a.length && a[a.length - 1].state != null) last[id] = Number(a[a.length - 1].state); });
             const byDay = (id) => {
               const m = {};
               (res[id] || []).forEach(x => { m[new Date(x.start).setHours(0, 0, 0, 0)] = Number(x.change) || 0; });
@@ -1446,16 +1480,17 @@ vssp_energy_daily_bars:
               const t = d.getTime();
               rows.push({
                 date: new Date(t),
-                grid: Math.max(0, imp[t] || 0),
-                solar: Math.max(0, (sol[t] || 0) - (exp[t] || 0)),
+                imp: Math.max(0, imp[t] || 0),
+                sol: Math.max(0, sol[t] || 0),
+                exp: Math.max(0, exp[t] || 0),
               });
             }
             rows.reverse();
-            store[key] = { rows: rows, at: Date.now(), busy: false };
+            store[key] = { rows: rows, last: last, at: Date.now(), busy: false };
             paint();
           }).catch(() => { store[key].busy = false; });
         }
-        return '<div class="vssp-daily-bars">' + (s && s.rows ? draw(s.rows) :
+        return '<div class="vssp-daily-bars">' + (s && s.rows ? draw(s.rows, s.last) :
                '<div style="color:#56707E;font-size:calc(12px * var(--vssp-scale-label, 1));padding:12px 0">…</div>') + '</div>';
       ]]]
   styles:
