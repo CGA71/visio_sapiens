@@ -787,6 +787,7 @@ home:
     energy_status_hint: ENERGY metrics status
     production: Prod
     consumption: Cons
+    battery: Battery
     connections: CONNECTIONS
     connections_hint: Connected devices
     rooms_devices: ROOMS & DEVICES

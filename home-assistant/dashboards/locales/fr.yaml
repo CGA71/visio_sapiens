@@ -642,6 +642,7 @@ home:
     energy_status_hint: Statut métriques ENERGY
     production: Prod
     consumption: Conso
+    battery: Batterie
     connections: CONNEXIONS
     connections_hint: Appareils connectés
     rooms_devices: PIÈCES & APPAREILS

@@ -1,0 +1,29 @@
+########################################################################
+# Visio Sapiens — Room dashboards fragment
+#
+# *** GENERATED FILE — DO NOT EDIT BY HAND ***
+# *** FICHIER GENERE — NE PAS EDITER A LA MAIN ***
+#
+# EN | Written by generate_dashboards.py. Merged into
+# EN | configuration.yaml by vssp_apply_config.py, alongside the
+# EN | static config-fragment.yaml which declares the system
+# EN | dashboards.
+# FR | Ecrit par generate_dashboards.py. Fusionne dans
+# FR | configuration.yaml par vssp_apply_config.py, a cote du
+# FR | config-fragment.yaml statique qui declare les dashboards
+# FR | systeme.
+#
+# EN | Locale: fr — regenerate after changing the language.
+# FR | Langue : fr — regenerer apres un changement de langue.
+#
+# EN | Removing a room from house.yaml removes it here, but NOT from
+# EN | configuration.yaml: the patcher never deletes on its own. Use
+# EN | vssp_apply_config.py --prune-dashboards to clear stale entries.
+# FR | Retirer une piece de house.yaml la retire d'ici, mais PAS de
+# FR | configuration.yaml : le patcher ne supprime jamais de lui-meme.
+# FR | Utiliser vssp_apply_config.py --prune-dashboards pour nettoyer
+# FR | les entrees obsoletes.
+########################################################################
+
+lovelace:
+  dashboards: {}
