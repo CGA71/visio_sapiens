@@ -23,10 +23,13 @@
 # FR | sans toucher a sa mise en page.
 #
 # EN | CLAMP MAPPING (confirmed by the owner on 2026-12-01)
-# EN |   ch 0 = grid connection. NEGATIVE = drawn from the grid (import),
-# EN |          POSITIVE = sent to the grid (export). Measured at night:
-# EN |          -855 W while the house was consuming, and the "returned"
-# EN |          counter is the one that grows - so "returned" is IMPORT here.
+# EN |   ch 0 = grid connection. POSITIVE = drawn from the grid (import),
+# EN |          NEGATIVE = sent to the grid (export). Corrected 2026-12-13
+# EN |          from 36 h of history: +1.7 to +2.5 kW every night (ch 1 in
+# EN |          standby), down to -2.6 kW at noon while the Beem app showed
+# EN |          ~2.4 kW exported. The first version (from one -855 W reading)
+# EN |          had it the other way round: the dashboard showed export as
+# EN |          import. The "returned" counter is EXPORT, as Beem names it.
 # EN |   ch 1 = solar inverter. NEGATIVE = production. Measured on the
 # EN |          morning of 2026-12-02: -11 W at night, then -31 W at dawn
 # EN |          down to -1775 W at 08:30 UTC (cos phi 0.99), and only the
@@ -34,10 +37,13 @@
 # EN |          opposite and showed 0 kW all day.
 # EN | If a clamp is ever turned around, swap the signs below - nowhere else.
 # FR | AFFECTATION DES PINCES (confirmee par le proprietaire le 2026-12-01)
-# FR |   ch 0 = arrivee reseau. NEGATIF = soutire au reseau (import),
-# FR |          POSITIF = injecte (export). Mesure de nuit : -855 W pendant
-# FR |          que la maison consommait, et c'est le compteur « returned »
-# FR |          qui monte - « returned » est donc l'IMPORT ici.
+# FR |   ch 0 = arrivee reseau. POSITIF = soutire au reseau (import),
+# FR |          NEGATIF = injecte (export). Corrige le 2026-12-13 sur 36 h
+# FR |          d'historique : +1,7 a +2,5 kW chaque nuit (ch 1 en veille),
+# FR |          jusqu'a -2,6 kW a midi quand l'appli Beem affichait ~2,4 kW
+# FR |          injectes. La premiere version (sur une seule mesure a
+# FR |          -855 W) disait l'inverse : le dashboard montrait l'injection
+# FR |          comme un soutirage. « returned » est bien l'EXPORT.
 # FR |   ch 1 = onduleur solaire. NEGATIF = production. Mesure le matin du
 # FR |          2026-12-02 : -11 W la nuit, puis -31 W a l'aube jusqu'a
 # FR |          -1775 W a 08:30 UTC (cos phi 0,99), et seul le compteur
@@ -148,7 +154,7 @@ template:
         icon: mdi:transmission-tower-import
         state: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
-          {{ ([0 - s | float(0), 0] | max / 1000) | round(3) }}
+          {{ ([s | float(0), 0] | max / 1000) | round(3) }}
         availability: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
           {{ is_number(s) }}
@@ -161,7 +167,7 @@ template:
         icon: mdi:transmission-tower-export
         state: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
-          {{ ([s | float(0), 0] | max / 1000) | round(3) }}
+          {{ ([0 - s | float(0), 0] | max / 1000) | round(3) }}
         availability: >-
           {% set s = states.sensor | selectattr('entity_id', 'search', 'beem_energyswitch_.+_ch_0_power$') | map(attribute='state') | first | default(none) %}
           {{ is_number(s) }}
